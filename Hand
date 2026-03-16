@@ -1,0 +1,2545 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
+  
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  
+  <style>
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; }
+    input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+    @media screen and (max-width: 768px) { input, select, textarea { font-size: 16px !important; } }
+  </style>
+</head>
+<body class="bg-gray-900 text-base">
+  <div id="root">
+     <div style="display:flex; flex-direction:column; justify-content:center; align-items:center; height:100vh; font-family:sans-serif; background-color:#111827; color:#f3f4f6;">
+        <div style="font-size: 1.25rem; font-weight: bold;">Cargando sistema...</div>
+     </div>
+  </div>
+
+  <script type="text/babel" data-presets="env,react">
+    const { useState, useEffect, useRef, useCallback } = React;
+    
+    // --- VARIABLES INICIALES GLOBALES ---
+    const INITIAL_INVENTORY = []; 
+    const INITIAL_PEOPLE = []; 
+    const INITIAL_LOANS = []; 
+    const INITIAL_HISTORY = [];
+
+    // --- MOTOR DE ÍCONOS ---
+    const iconPaths = {
+      Radio: '<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9m14.2 0c3.9 3.9 3.9 10.2 0 14.1M7.7 16.3c-2.3-2.3-2.3-6.1 0-8.5m8.6 0c2.3 2.3 2.3 6.1 0 8.5M12 12h.01"/><circle cx="12" cy="12" r="2"/>',
+      Mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+      Headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+      AlertTriangle: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+      ArrowRight: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+      ArrowLeft: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+      Archive: '<rect width="20" height="5" x="2" y="4" rx="2"/><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/>',
+      Search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+      UserPlus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>',
+      Barcode: '<path d="M3 5v14M8 5v14M12 5v14M17 5v14M21 5v14"/>',
+      CheckCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+      Zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+      X: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+      Package: '<line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+      FileText: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/>',
+      Settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+      Edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+      History: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+      Trash2: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>',
+      Box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
+      Building: '<rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+      Sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
+      Moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+      RefreshCw: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>'
+    };
+
+    const Icon = ({name, size=24, className=''}) => React.createElement('svg', {
+      width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", 
+      strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", 
+      className: `pointer-events-none ${className}`, dangerouslySetInnerHTML: {__html: iconPaths[name] || ''}
+    });
+
+    // --- FUNCIONES UTILITARIAS GLOBALES ---
+    const normalizeInventory = (arr) => {
+      if (!Array.isArray(arr)) return [];
+      return arr.map(i => ({ ...i, unique: i.unique === true || i.unique === 'true' || i.unique === 'TRUE', total: Number(i.total) || 0, available: Number(i.available) || 0, label: formatLabel(i.label), hasProtocol: i.hasProtocol === true || i.hasProtocol === 'true' || i.hasProtocol === 'TRUE' }));
+    };
+
+    const normalizeLoans = (arr) => {
+      if (!Array.isArray(arr)) return [];
+      return arr.map(l => {
+         let parsed = l.items;
+         if (typeof parsed === 'string') { try { parsed = JSON.parse(parsed); } catch(e) { parsed = []; } }
+         if (!Array.isArray(parsed)) parsed = [];
+         parsed = parsed.map(item => ({ ...item, label: item.unique ? formatLabel(item.label) : item.label }));
+         return { ...l, items: parsed };
+      });
+    };
+
+    const formatLabel = (lbl) => {
+      const str = String(lbl || '').trim();
+      if (!str) return '';
+      if (!isNaN(str) && !isNaN(parseFloat(str))) return str.padStart(3, '0');
+      return str;
+    };
+
+    const getSuggestedLabel = (currentInventory) => {
+      if (!Array.isArray(currentInventory)) return '001';
+      const labels = currentInventory.filter(i => i && i.type === 'Handy' && i.label != null && String(i.label).trim() !== '').map(i => parseInt(String(i.label).replace(/\D/g, ''), 10)).filter(num => !isNaN(num)).sort((a, b) => a - b);
+      let next = 1;
+      for (let i = 0; i < labels.length; i++) {
+        if (labels[i] === next) next++; else if (labels[i] > next) break;
+      }
+      return formatLabel(String(next));
+    };
+
+    const parseDNI = (scanData) => {
+        if (!scanData) return null;
+        const cleanData = String(scanData).trim();
+        const parts = cleanData.split('@');
+        if (parts.length < 5) return null;
+        let surname = parts[1] ? parts[1].trim() : '';
+        let name = parts[2] ? parts[2].trim() : '';
+        let gender = parts[3] ? parts[3].trim() : '';
+        let dni = parts[4] ? parts[4].trim() : '';
+        let ejemplar = parts[5] ? parts[5].trim() : '-';
+        if (!/^\d+$/.test(dni) && /^\d+$/.test(gender)) {
+           dni = parts[3] ? parts[3].trim() : '';
+           gender = parts[4] ? parts[4].trim() : '';
+        }
+        dni = dni.replace(/\D/g, '');
+        return { surname, name, dni, gender, ejemplar };
+    };
+
+    const getThemeClasses = (isDark) => ({
+      bg: isDark ? 'bg-gray-900' : 'bg-gray-50',
+      card: isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-100',
+      text: isDark ? 'text-white' : 'text-gray-800',
+      textSec: isDark ? 'text-gray-400' : 'text-gray-500',
+      border: isDark ? 'border-gray-700' : 'border-gray-200',
+      input: isDark ? 'bg-gray-700 border-gray-600 text-white placeholder-gray-400' : 'bg-white border-gray-200 text-gray-800',
+      inputFocus: 'focus:ring-2 focus:ring-blue-500 outline-none',
+      hover: isDark ? 'hover:bg-gray-700' : 'hover:bg-blue-50',
+      th: isDark ? 'bg-gray-800 text-gray-400' : 'bg-gray-50 text-gray-500',
+      subCard: isDark ? 'bg-gray-700/50' : 'bg-gray-50'
+    });
+
+    // --- COMPONENTES UI GENÉRICOS ---
+    class ErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { hasError: false, error: null }; }
+      static getDerivedStateFromError(error) { return { hasError: true, error }; }
+      render() {
+        if (this.state.hasError) {
+          return (
+            <div className="p-8 m-8 bg-red-100 border border-red-400 text-red-800 rounded-xl font-mono text-sm">
+               <h2 className="text-xl font-bold mb-2">Error en la interfaz</h2>
+               <p className="mb-4">{this.state.error && this.state.error.message}</p>
+               <button onClick={() => window.location.reload()} className="px-4 py-2 bg-red-600 text-white rounded">Recargar</button>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    const MobileScanner = ({ onScan, onClose, expectedType }) => {
+      const fileInputRef = useRef(null);
+      const [isProcessing, setIsProcessing] = useState(false);
+
+      useEffect(() => {
+        if (fileInputRef.current) fileInputRef.current.click();
+      }, []);
+
+      const handleFileChange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return onClose();
+        setIsProcessing(true);
+
+        if ('BarcodeDetector' in window) {
+           try {
+              const detector = new window.BarcodeDetector();
+              const img = new Image();
+              img.src = URL.createObjectURL(file);
+              await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+              const barcodes = await detector.detect(img);
+              if (barcodes.length > 0) {
+                 let match = expectedType === 'handy' ? barcodes.find(b => b.rawValue.startsWith('752')) :
+                             expectedType === 'person' ? barcodes.find(b => b.rawValue.includes('@')) : barcodes[0];
+                 if (match) { setIsProcessing(false); return onScan(match.rawValue); } 
+                 else {
+                    alert(expectedType === 'handy' ? "Se detectaron códigos, pero ninguno empieza con '752'." : "No se detectó un formato de DNI válido.");
+                    setIsProcessing(false); return onClose();
+                 }
+              }
+           } catch (err) { console.warn("Fallo BarcodeDetector nativo. Intentando fallback JS...", err); }
+        }
+
+        try {
+            const html5QrCode = new Html5Qrcode("hidden-qr-reader");
+            const decodedText = await html5QrCode.scanFile(file, false);
+            if (expectedType === 'handy' && !decodedText.startsWith('752')) {
+                alert("Se detectó el código pero no empieza con '752'. HAGA ZOOM.");
+                setIsProcessing(false); return onClose();
+            }
+            setIsProcessing(false); onScan(decodedText);
+        } catch(err) {
+            setIsProcessing(false); alert("No se detectó ningún código válido. HAGA ZOOM sobre el correcto."); onClose();
+        }
+      };
+
+      return (
+        <div className="fixed inset-0 bg-black/90 z-[100] flex flex-col items-center justify-center p-4">
+           <input type="file" accept="image/*" capture="environment" className="hidden" ref={fileInputRef} onChange={handleFileChange} />
+           {isProcessing ? (
+              <div className="bg-white p-6 rounded-2xl flex items-center gap-4 shadow-xl">
+                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div><p className="text-gray-800 font-bold">Procesando...</p>
+              </div>
+           ) : (
+              <div className="bg-white p-8 rounded-2xl text-center shadow-xl max-w-sm w-full space-y-6">
+                 <div className="flex justify-center text-blue-600"><Icon name="Camera" size={48} /></div>
+                 <p className="text-gray-800 font-bold text-lg">Abriendo cámara nativa...</p>
+                 <div className="pt-4 space-y-3">
+                    <button type="button" onClick={() => fileInputRef.current?.click()} className="px-4 py-3 bg-blue-600 text-white rounded-lg w-full font-bold shadow hover:bg-blue-700">Tomar Foto Manualmente</button>
+                    <button type="button" onClick={onClose} className="px-4 py-3 bg-gray-200 text-gray-800 rounded-lg w-full font-bold hover:bg-gray-300">Cancelar</button>
+                 </div>
+              </div>
+           )}
+           <div id="hidden-qr-reader" style={{ position: 'absolute', width: '0px', height: '0px', overflow: 'hidden' }}></div>
+        </div>
+      );
+    };
+
+    const Card = ({ title, value, iconName, color, subtext, isDark }) => {
+      const t = getThemeClasses(isDark);
+      return (
+        <div className={`${t.card} p-6 rounded-xl shadow-sm border flex items-center space-x-4`}>
+          <div className={`p-4 rounded-full ${color} text-white`}><Icon name={iconName} size={24} /></div>
+          <div>
+            <p className={`${t.textSec} text-sm font-medium`}>{title}</p>
+            <h3 className={`text-2xl font-bold ${t.text}`}>{value}</h3>
+            {subtext && <p className={`text-xs ${t.textSec} mt-1`}>{subtext}</p>}
+          </div>
+        </div>
+      );
+    };
+
+    const Button = ({ children, onClick, variant = 'primary', className = '', disabled = false, isDark, autoFocus, type = "button" }) => {
+      const baseStyle = "px-4 py-2 rounded-lg font-medium transition-colors duration-200 flex items-center justify-center gap-2";
+      const variants = {
+        primary: "bg-blue-600 text-white hover:bg-blue-700 disabled:bg-blue-300 disabled:cursor-not-allowed",
+        secondary: isDark ? "bg-gray-700 text-gray-200 hover:bg-gray-600 disabled:bg-gray-800" : "bg-gray-100 text-gray-700 hover:bg-gray-200 disabled:bg-gray-50",
+        danger: isDark ? "bg-red-900/50 text-red-400 hover:bg-red-900/70" : "bg-red-100 text-red-600 hover:bg-red-200",
+      };
+      return <button type={type} onClick={onClick} className={`${baseStyle} ${variants[variant]} ${className}`} disabled={disabled} autoFocus={autoFocus}>{children}</button>;
+    };
+
+    const Modal = ({ isOpen, onClose, title, children, isDark }) => {
+      if (!isOpen) return null;
+      return (
+        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+          <div className={`${isDark ? 'bg-gray-800 text-white' : 'bg-white text-gray-800'} rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scrollbar animate-fadeIn`}>
+            <div className={`flex justify-between items-center p-6 border-b ${isDark ? 'border-gray-700' : 'border-gray-100'}`}>
+              <h3 className="text-xl font-bold">{title}</h3>
+              <button type="button" onClick={onClose} className={`${isDark ? 'text-gray-400 hover:text-gray-200' : 'text-gray-400 hover:text-gray-600'}`}><Icon name="X" /></button>
+            </div>
+            <div className="p-6">{children}</div>
+          </div>
+        </div>
+      );
+    };
+
+    // --- VISTAS PRINCIPALES ---
+    const Dashboard = ({ inventory, setView, isDark }) => {
+      const t = getThemeClasses(isDark);
+      const safeInventory = Array.isArray(inventory) ? inventory : [];
+      const availableHandies = safeInventory.filter(i => i && i.unique && i.type === 'Handy' && i.status === 'disponible' && i.condition === 'bueno').length;
+      const loanedHandies = safeInventory.filter(i => i && i.unique && i.type === 'Handy' && i.status === 'prestado').length;
+      const damagedItems = safeInventory.filter(i => i && i.unique && i.condition === 'dañado').length;
+      const packedItems = safeInventory.filter(i => i && i.status === 'embalado').length;
+
+      return (
+        <div className="space-y-6 animate-fadeIn">
+          <h2 className={`text-2xl font-bold ${t.text}`}>Tablero de Control</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card isDark={isDark} title="Handies Disponibles" value={availableHandies} iconName="Radio" color="bg-green-500" subtext="Listos para usar" />
+            <Card isDark={isDark} title="Handies Prestados" value={loanedHandies} iconName="ArrowRight" color="bg-blue-500" subtext="En calle" />
+            <Card isDark={isDark} title="Embalados / Salida" value={packedItems} iconName="Archive" color="bg-purple-500" subtext="Depósito central" />
+            <Card isDark={isDark} title="Equipos Dañados" value={damagedItems} iconName="AlertTriangle" color="bg-red-500" subtext="Requieren reparación" />
+          </div>
+
+          <div className="mt-8">
+            <h3 className={`text-lg font-semibold ${t.textSec} mb-4`}>Acciones Rápidas</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <button type="button" onClick={() => setView('checkout')} className="p-6 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-lg flex items-center justify-center gap-3 transition-transform transform hover:scale-105">
+                <Icon name="ArrowRight" size={32} />
+                <div className="text-left">
+                  <div className="text-xl font-bold">Nueva Entrega</div>
+                  <div className="text-blue-200 text-sm">Registrar salida de equipos</div>
+                </div>
+              </button>
+              <button type="button" onClick={() => setView('checkin')} className="p-6 bg-green-600 hover:bg-green-700 text-white rounded-xl shadow-lg flex items-center justify-center gap-3 transition-transform transform hover:scale-105">
+                <Icon name="ArrowLeft" size={32} />
+                <div className="text-left">
+                  <div className="text-xl font-bold">Devolución</div>
+                  <div className="text-green-200 text-sm">Registrar ingreso de equipos</div>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    const AreasView = ({ people, loans, setView, isDark }) => {
+      const t = getThemeClasses(isDark);
+      const [expandedAreas, setExpandedAreas] = useState({});
+      
+      const activeLoans = Array.isArray(loans) ? loans.filter(l => l && l.status === 'active') : [];
+      const safePeople = Array.isArray(people) ? people : [];
+      const areasData = {};
+      
+      activeLoans.forEach(loan => {
+        if (!loan || !loan.items) return;
+        const person = safePeople.find(p => p && p.id === loan.personId);
+        const areaName = person?.company || 'Sin Área Asignada';
+        const personName = person ? `${person.name} ${person.surname}` : 'Desconocido';
+        
+        if (!areasData[areaName]) {
+          areasData[areaName] = { handies: [], accessories: [], summaryAcc: {} };
+        }
+        
+        loan.items.forEach(item => {
+          if (!item) return;
+          if (item.unique) {
+            areasData[areaName].handies.push({...item, personName});
+          } else {
+            const key = item.label || item.type || 'Desconocido';
+            areasData[areaName].summaryAcc[key] = (areasData[areaName].summaryAcc[key] || 0) + (item.count || 1);
+            areasData[areaName].accessories.push({...item, personName, key});
+          }
+        });
+      });
+      
+      const sortedAreas = Object.keys(areasData).sort();
+
+      return (
+        <div className="space-y-6 animate-fadeIn">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className={`text-2xl font-bold ${t.text}`}>Resumen por Áreas</h2>
+            <Button variant="secondary" onClick={() => setView('dashboard')} isDark={isDark}>Volver</Button>
+          </div>
+          
+          {sortedAreas.length === 0 ? (
+             <div className={`${t.card} p-8 text-center rounded-xl border`}>
+                <p className={t.textSec}>No hay equipos entregados en este momento.</p>
+             </div>
+          ) : (
+             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
+               {sortedAreas.map(areaName => {
+                 const data = areasData[areaName];
+                 const isExpanded = expandedAreas[areaName];
+                 return (
+                   <div key={areaName} className={`${t.card} p-6 rounded-xl border shadow-sm flex flex-col`}>
+                     <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-200 dark:border-gray-700">
+                        <div className="flex items-center gap-3">
+                           <div className="p-2 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-lg">
+                              <Icon name="Building" size={20} />
+                           </div>
+                           <h3 className={`font-bold text-lg ${t.text}`}>{areaName}</h3>
+                        </div>
+                     </div>
+                     
+                     <div className="flex-1">
+                        <div className="mb-4">
+                          <div className={`text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-1 ${t.textSec}`}><Icon name="Radio" size={14}/> Handies ({data.handies.length})</div>
+                          {!isExpanded && (
+                             <div className="flex flex-wrap gap-1.5">
+                                {data.handies.map((h, i) => (
+                                  <span key={i} className={`px-2 py-1 text-xs font-bold rounded bg-gray-100 dark:bg-gray-700 ${t.text}`}>#{h.label}</span>
+                                ))}
+                                {data.handies.length === 0 && <span className={`text-sm italic ${t.textSec}`}>Ninguno</span>}
+                             </div>
+                          )}
+                        </div>
+                        
+                        {!isExpanded && (
+                           <div>
+                             <div className={`text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-1 ${t.textSec}`}><Icon name="Package" size={14}/> Accesorios</div>
+                             {Object.keys(data.summaryAcc).length === 0 ? (
+                                <span className={`text-sm italic ${t.textSec}`}>Ninguno</span>
+                             ) : (
+                                <div className="space-y-1.5">
+                                  {Object.entries(data.summaryAcc).map(([accName, count], i) => (
+                                    <div key={i} className={`flex justify-between items-center text-sm ${t.text}`}>
+                                       <span>{accName}</span>
+                                       <span className="font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 px-2 py-0.5 rounded-full text-xs">x{count}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                             )}
+                           </div>
+                        )}
+
+                        {isExpanded && (
+                           <div className="animate-fadeIn space-y-4">
+                              {data.handies.length > 0 && (
+                                 <div className="space-y-2">
+                                    {data.handies.map((h, i) => (
+                                       <div key={i} className={`flex justify-between items-center p-2 rounded-lg bg-gray-50 dark:bg-gray-800/50 border ${isDark ? 'border-gray-700' : 'border-gray-200'} text-sm`}>
+                                          <span className="font-bold text-blue-600 dark:text-blue-400">Handy #{h.label}</span>
+                                          <span className={t.textSec}>{h.personName}</span>
+                                       </div>
+                                    ))}
+                                 </div>
+                              )}
+                              {data.accessories.length > 0 && (
+                                 <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-gray-700">
+                                    <div className={`text-xs font-bold uppercase tracking-wider mb-2 flex items-center gap-1 ${t.textSec}`}><Icon name="Package" size={14}/> Detalle Accesorios</div>
+                                    {data.accessories.map((a, i) => (
+                                       <div key={i} className={`flex justify-between items-center p-2 rounded-lg bg-gray-50 dark:bg-gray-800/50 border ${isDark ? 'border-gray-700' : 'border-gray-200'} text-sm`}>
+                                          <span className="font-bold text-gray-700 dark:text-gray-300">{a.count}x {a.key}</span>
+                                          <span className={t.textSec}>{a.personName}</span>
+                                       </div>
+                                    ))}
+                                 </div>
+                              )}
+                           </div>
+                        )}
+                        
+                        <button type="button" onClick={() => setExpandedAreas(prev => ({...prev, [areaName]: !prev[areaName]}))} className={`mt-4 w-full flex items-center justify-center gap-2 py-2 text-sm font-medium rounded-lg transition-colors ${isDark ? 'bg-gray-700 hover:bg-gray-600 text-blue-400' : 'bg-blue-50 hover:bg-blue-100 text-blue-600'}`}>
+                           {isExpanded ? <Icon name="ChevronUp" size={16}/> : <Icon name="ChevronDown" size={16}/>}
+                           {isExpanded ? 'Ocultar asignaciones' : 'Ver asignaciones'}
+                        </button>
+                     </div>
+                   </div>
+                 );
+               })}
+             </div>
+          )}
+        </div>
+      );
+    };
+
+    const Checkout = ({ inventory, executeWithConcurrencyControl, setView, isDark, addNotification, people }) => {
+      const t = getThemeClasses(isDark);
+      const safePeople = Array.isArray(people) ? people : [];
+      const safeInventory = Array.isArray(inventory) ? inventory : [];
+
+      const [step, setStep] = useState(1);
+      const [searchTerm, setSearchTerm] = useState('');
+      const [handySearchTerm, setHandySearchTerm] = useState(''); 
+      const [selectedPerson, setSelectedPerson] = useState(null);
+      const [cart, setCart] = useState({ handies: [], accessories: {} });
+      const [observations, setObservations] = useState('');
+      const [newPersonData, setNewPersonData] = useState(null);
+      const [warningModalType, setWarningModalType] = useState(null); 
+      const [isCameraActive, setIsCameraActive] = useState(false);
+      
+      const scanTimeoutRef = useRef(null);
+      const handySearchInputRef = useRef(null);
+
+      useEffect(() => {
+        if (step === 2 && !isCameraActive && !warningModalType) {
+          setTimeout(() => { if (handySearchInputRef.current) handySearchInputRef.current.focus(); }, 100);
+        }
+      }, [step, isCameraActive, warningModalType]);
+
+      const uniqueCompanies = [...new Set(safePeople.map(p => p && typeof p === 'object' ? p.company : null).filter(Boolean))];
+
+      const handleScanInput = (val) => {
+        setSearchTerm(val);
+        if (String(val).includes('@')) {
+          if (scanTimeoutRef.current) clearTimeout(scanTimeoutRef.current);
+          scanTimeoutRef.current = setTimeout(() => {
+            const data = parseDNI(val);
+            if (data) {
+              const existing = safePeople.find(p => p && String(p.dni) === String(data.dni));
+              const verificationMsg = `Identidad validada con DNI físico`;
+
+              if (existing) {
+                setSelectedPerson(existing);
+                setObservations(prev => prev ? prev + ' | ' + verificationMsg : verificationMsg);
+                setStep(2);
+              } else {
+                setNewPersonData({ name: data.name, surname: data.surname, dni: data.dni, nickname: '', phone: '', company: '' });
+                setObservations(verificationMsg);
+                addNotification('DNI Escaneado. Persona nueva detectada.', 'info');
+              }
+              setSearchTerm('');
+            }
+          }, 400); 
+        }
+      };
+
+      const handleCameraScanPerson = (text) => {
+         setIsCameraActive(false);
+         handleScanInput(text);
+      };
+
+      const handleCameraScanHandy = (text) => {
+         setIsCameraActive(false);
+         setHandySearchTerm(text);
+         setTimeout(() => triggerHandySearchAction(text), 100);
+      };
+
+      const handleCreatePerson = () => {
+        if (!newPersonData || !newPersonData.name || !newPersonData.surname || !newPersonData.dni) return addNotification('Nombre, Apellido y DNI son obligatorios', 'error');
+        
+        executeWithConcurrencyControl('Persona registrada correctamente', (fresh) => {
+           const duplicate = fresh.people.find(p => p && String(p.dni) === String(newPersonData.dni));
+           if (duplicate) throw new Error('El DNI ya se encuentra registrado por otro usuario.');
+           
+           const newPerson = { 
+               id: `P${Date.now()}`, 
+               ...newPersonData,
+               name: String(newPersonData.name).trim().toUpperCase(),
+               surname: String(newPersonData.surname).trim().toUpperCase(),
+               nickname: newPersonData.nickname ? String(newPersonData.nickname).trim().toUpperCase() : ''
+           };
+           fresh.people.push(newPerson);
+           
+           setSelectedPerson(newPerson);
+           setNewPersonData(null);
+           setStep(2);
+           
+           return { people: fresh.people };
+        }, true);
+      };
+
+      const toggleHandy = (handy) => {
+        if(!handy || !handy.id) return;
+        setCart(prev => {
+          const exists = prev.handies.find(h => h && h.id === handy.id);
+          if (exists) return { ...prev, handies: prev.handies.filter(h => h && h.id !== handy.id) };
+          return { ...prev, handies: [...prev.handies, handy] };
+        });
+      };
+
+      const handleAccessoryChange = (accId, newValue) => {
+        if(!accId) return;
+        setCart(prev => {
+          const accItem = safeInventory.find(i => i && i.id === accId);
+          const max = accItem && typeof accItem.available === 'number' ? accItem.available : 0;
+          let parsedValue = parseInt(newValue, 10);
+          if (isNaN(parsedValue)) parsedValue = 0;
+          return { ...prev, accessories: { ...prev.accessories, [accId]: Math.max(0, Math.min(parsedValue, max)) } };
+        });
+      };
+
+      const handleConfirmLoan = () => {
+        const totalHandies = (cart.handies && cart.handies.length > 0) ? cart.handies.length : 0;
+        const totalAcc = (cart.accessories && Object.keys(cart.accessories).length > 0) ? Object.values(cart.accessories).reduce((a, b) => a + b, 0) : 0;
+        
+        if (totalHandies === 0 && totalAcc === 0) return addNotification('Carrito vacío', 'error');
+        if (totalAcc === 0) return setWarningModalType('no_acc');
+        if (totalHandies === 0) return setWarningModalType('no_handy');
+        
+        executeLoanConfirmation();
+      };
+
+      const executeLoanConfirmation = () => {
+        setWarningModalType(null);
+        
+        executeWithConcurrencyControl('Entrega registrada correctamente', (fresh, operatorName) => {
+           const loanItems = [];
+           const personName = selectedPerson && selectedPerson.name ? `${selectedPerson.name} ${selectedPerson.surname}` : 'Desconocido';
+           const personCompany = selectedPerson && selectedPerson.company ? selectedPerson.company : '';
+
+           if (cart.handies && Array.isArray(cart.handies)) {
+             for (let h of cart.handies) {
+                if(!h) continue;
+                let invItem = fresh.inventory.find(i => i.id === h.id);
+                if (!invItem || invItem.status !== 'disponible') {
+                   throw new Error(`El handy #${h.label} ya no está disponible (fue tomado por otro usuario). Actualice e intente de nuevo.`);
+                }
+                invItem.status = 'prestado';
+                
+                loanItems.push({ type: 'Handy', label: h.label, serialNumber: h.serialNumber, id: h.id, unique: true });
+                
+                fresh.history.unshift({
+                   id: `HIS${Date.now()}-${Math.random().toString(36).substring(2, 9)}`, itemId: h.id, 
+                   itemName: `Handy #${formatLabel(h.label)}`, action: 'loan', date: new Date().toLocaleString(), 
+                   person: personName, company: personCompany, notes: observations, isDamage: false, operator: operatorName
+                });
+             }
+           }
+
+           if (cart.accessories) {
+             for (let accId of Object.keys(cart.accessories)) {
+                const count = cart.accessories[accId];
+                if (count > 0) {
+                   let invItem = fresh.inventory.find(i => i.id === accId);
+                   if (!invItem || invItem.available < count) {
+                      throw new Error(`Stock insuficiente para el accesorio ${invItem ? invItem.label : accId}. Actualice e intente de nuevo.`);
+                   }
+                   invItem.available -= count;
+                   
+                   loanItems.push({ type: invItem.type, count: count, id: invItem.id, label: invItem.label, unique: false });
+                   fresh.history.unshift({
+                      id: `HIS${Date.now()}-${Math.random().toString(36).substring(2, 9)}`, itemId: invItem.id, 
+                      itemName: invItem.label, action: 'loan', date: new Date().toLocaleString(), 
+                      person: personName, company: personCompany, notes: `Entrega de ${count} unidades. ${observations}`, isDamage: false, operator: operatorName
+                   });
+                }
+             }
+           }
+
+           fresh.loans.push({
+             id: `L${Date.now()}`, personId: selectedPerson && selectedPerson.id ? selectedPerson.id : 'unknown',
+             items: loanItems, timestamp: new Date().toISOString(), status: 'active', observations: observations || ''
+           });
+
+           return { inventory: fresh.inventory, loans: fresh.loans, history: fresh.history };
+        }, false);
+      };
+
+      const filteredPeople = safePeople.filter(p => {
+         if(!p || typeof p !== 'object') return false;
+         const searchLower = String(searchTerm).toLowerCase();
+         const matchName = p.name && String(p.name).toLowerCase().includes(searchLower);
+         const matchSurname = p.surname && String(p.surname).toLowerCase().includes(searchLower);
+         const matchNickname = p.nickname && String(p.nickname).toLowerCase().includes(searchLower);
+         const matchDni = p.dni && String(p.dni).includes(searchTerm); 
+         return matchName || matchSurname || matchDni || matchNickname;
+      });
+
+      const availableHandies = safeInventory.filter(i => {
+         if (!i || !i.unique || i.type !== 'Handy' || i.status !== 'disponible' || i.condition !== 'bueno') return false;
+         if (handySearchTerm.trim() !== '') {
+            const searchLower = handySearchTerm.toLowerCase();
+            const matchLabel = i.label && String(i.label).toLowerCase().includes(searchLower);
+            const matchSerial = i.serialNumber && String(i.serialNumber).toLowerCase().includes(searchLower);
+            return matchLabel || matchSerial;
+         }
+         return true;
+      });
+
+      const triggerHandySearchAction = (termToSearch) => {
+         if (String(termToSearch).length > 5 && !String(termToSearch).startsWith('752')) {
+            addNotification('Código inválido. Escanee un S/N que comience con "752".', 'error');
+            setHandySearchTerm('');
+            return;
+         }
+         
+         const matchingHandies = safeInventory.filter(i => {
+             if (!i || !i.unique || i.type !== 'Handy' || i.status !== 'disponible' || i.condition !== 'bueno') return false;
+             const searchLower = String(termToSearch).toLowerCase();
+             return (i.label && String(i.label).toLowerCase().includes(searchLower)) || 
+                    (i.serialNumber && String(i.serialNumber).toLowerCase().includes(searchLower));
+         });
+
+         if (matchingHandies.length === 1) {
+            toggleHandy(matchingHandies[0]);
+            setHandySearchTerm('');
+         }
+      };
+
+      const handleHandySearchKeyDown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          triggerHandySearchAction(e.currentTarget.value);
+        }
+      };
+
+      // Ordenar accesorios por el orden solicitado
+      const sortOrder = ['palma', 'manos libres', 'bateria', 'cargador'];
+      const bulkAccessories = safeInventory.filter(i => i && i.unique === false).sort((a, b) => {
+          const typeA = String(a.type || '').toLowerCase();
+          const typeB = String(b.type || '').toLowerCase();
+          const indexA = sortOrder.findIndex(key => typeA.includes(key));
+          const indexB = sortOrder.findIndex(key => typeB.includes(key));
+          const valA = indexA !== -1 ? indexA : 999;
+          const valB = indexB !== -1 ? indexB : 999;
+          return valA - valB;
+      });
+
+      return (
+        <div className="max-w-5xl mx-auto animate-fadeIn">
+          {isCameraActive && step === 1 && <MobileScanner expectedType="person" onScan={(t)=>{setIsCameraActive(false);handleScanInput(t);}} onClose={() => setIsCameraActive(false)} />}
+          {isCameraActive && step === 2 && <MobileScanner expectedType="handy" onScan={(t)=>{setIsCameraActive(false);setHandySearchTerm(t);setTimeout(()=>triggerHandySearchAction(t),100);}} onClose={() => setIsCameraActive(false)} />}
+
+          <div className="flex items-center justify-between mb-6">
+            <h2 className={`text-2xl font-bold ${t.text}`}>Nueva Entrega {step === 2 && selectedPerson ? `- ${selectedPerson.surname}` : ''}</h2>
+            <Button variant="secondary" onClick={() => setView('dashboard')} isDark={isDark}>Cancelar</Button>
+          </div>
+
+          {step === 1 && !newPersonData && (
+            <div className={`${t.card} p-8 rounded-xl shadow-sm border`}>
+              <div className="flex flex-col md:flex-row gap-4 mb-8">
+                <div className="flex-1 relative flex items-center">
+                  <Icon name="Search" className={`absolute left-3 top-3.5 ${t.textSec}`} size={20} />
+                  <input type="text" placeholder="Escanear DNI o buscar por nombre o apodo..." className={`w-full pl-10 pr-12 py-3 border rounded-lg ${t.input} ${t.inputFocus}`}
+                    value={searchTerm} onChange={(e) => handleScanInput(e.target.value)} autoFocus />
+                  <button type="button" onClick={() => setIsCameraActive(true)} className="absolute right-2 p-2 text-blue-500 hover:bg-blue-100 rounded-lg transition-colors"><Icon name="Camera" size={22}/></button>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="secondary" onClick={() => setNewPersonData({ name: '', surname: '', dni: '', nickname: '', company: '', phone: '' })} isDark={isDark}>
+                    <Icon name="UserPlus" size={20} /> Alta Manual
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {filteredPeople.map(p => (
+                    <div key={p.id} onClick={() => { setSelectedPerson(p); setStep(2); }} className={`p-4 ${t.hover} border ${t.border} rounded-lg cursor-pointer flex justify-between items-center transition-colors`}>
+                      <div>
+                        <div className={`font-bold ${t.text}`}>{p.surname}, {p.name} {p.nickname && <span className={`${t.textSec} text-sm`}>({p.nickname})</span>}</div>
+                        <div className={`text-sm ${t.textSec}`}>DNI: {p.dni} | {p.company}</div>
+                      </div>
+                      <Icon name="ArrowRight" size={20} className={t.textSec} />
+                    </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {newPersonData && (
+            <div className={`${t.card} p-6 rounded-xl shadow-sm border`}>
+              <h3 className="font-bold mb-4 text-blue-600">Alta de Persona</h3>
+              <datalist id="checkout-company-list">{uniqueCompanies.map((c, i) => <option key={i} value={c} />)}</datalist>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                 <div><label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Nombre <span className="text-red-500">*</span></label><input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={newPersonData.name} onChange={e => setNewPersonData({...newPersonData, name: e.target.value})} placeholder="Ej: Juan" /></div>
+                 <div><label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Apellido <span className="text-red-500">*</span></label><input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={newPersonData.surname} onChange={e => setNewPersonData({...newPersonData, surname: e.target.value})} placeholder="Ej: Perez" /></div>
+                 <div><label className={`block text-sm font-medium mb-1 ${t.textSec}`}>DNI <span className="text-red-500">*</span></label><input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={newPersonData.dni} onChange={e => setNewPersonData({...newPersonData, dni: e.target.value})} placeholder="Sin puntos" /></div>
+                 <div><label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Apodo</label><input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={newPersonData.nickname} onChange={e => setNewPersonData({...newPersonData, nickname: e.target.value})} placeholder="Ej: Juanchi" /></div>
+                 <div><label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Empresa / Área</label><input list="checkout-company-list" className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={newPersonData.company} onChange={e => setNewPersonData({...newPersonData, company: e.target.value})} placeholder="Sugerida..." /></div>
+                 <div><label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Teléfono</label><input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={newPersonData.phone} onChange={e => setNewPersonData({...newPersonData, phone: e.target.value})} /></div>
+              </div>
+              <div className="flex gap-2">
+                <Button type="button" onClick={handleCreatePerson} className="flex-1" isDark={isDark}>Guardar y Continuar</Button>
+                <Button type="button" variant="secondary" onClick={() => setNewPersonData(null)} isDark={isDark}>Cancelar</Button>
+              </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 animate-slideIn">
+              <div className="lg:col-span-2 space-y-6">
+                <div className={`${t.card} p-6 rounded-xl shadow-sm border flex flex-col h-full`}>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-2">
+                     <h3 className={`text-lg font-bold flex items-center gap-2 ${t.text}`}><Icon name="Radio" size={20} /> Handies</h3>
+                     <div className="relative w-full sm:w-auto flex items-center">
+                        <Icon name="Search" className={`absolute left-2 top-2.5 ${t.textSec}`} size={16} />
+                        <input ref={handySearchInputRef} type="text" placeholder="Buscar equipo..." className={`w-full sm:w-56 pl-8 pr-10 py-2 border rounded-lg ${t.input} ${t.inputFocus}`} value={handySearchTerm} onChange={e => setHandySearchTerm(e.target.value)} onKeyDown={handleHandySearchKeyDown} />
+                        <button type="button" onClick={() => setIsCameraActive(true)} className="absolute right-1 p-1.5 text-blue-500 hover:bg-blue-100 rounded-md transition-colors"><Icon name="Camera" size={18}/></button>
+                     </div>
+                  </div>
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-3 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
+                    {availableHandies.map(h => {
+                      const isSelected = cart.handies && cart.handies.find(sel => sel && sel.id === h.id);
+                      return (
+                        <button type="button" key={h.id} onClick={() => toggleHandy(h)} className={`p-3 rounded-lg border text-center transition-all relative ${isSelected ? 'bg-blue-600 text-white border-blue-600 ring-2 ring-blue-300 transform scale-[1.02] shadow-md' : `${isDark ? 'hover:bg-gray-700 border-gray-600' : 'hover:bg-gray-50 border-gray-200'} ${t.text}`}`}>
+                          {isSelected && <div className="absolute -top-2 -right-2 bg-white text-blue-600 rounded-full p-0.5"><Icon name="CheckCircle" size={14}/></div>}
+                          {h.hasProtocol && <div className="absolute top-1 left-1 text-blue-500"><Icon name="Tag" size={12}/></div>}
+                          <div className="font-bold text-lg">#{h.label}</div>
+                          {h.serialNumber && <div className={`text-[10px] mt-1 truncate ${isSelected ? 'text-blue-100' : t.textSec}`}>{h.serialNumber}</div>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-1 space-y-6">
+                <div className={`${t.card} p-6 rounded-xl shadow-sm border`}>
+                  <h3 className={`text-lg font-bold mb-4 flex items-center gap-2 ${t.text}`}><Icon name="Zap" size={20} /> Accesorios</h3>
+                  <div className="flex flex-col gap-4 max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar">
+                    {bulkAccessories.map((acc) => {
+                      const currentVal = cart.accessories && cart.accessories[acc.id] ? cart.accessories[acc.id] : 0;
+                      return (
+                        <div key={acc.id} className={`flex flex-col gap-2 p-3 border rounded-lg ${t.border}`}>
+                          <div className="flex justify-between items-center">
+                            <span className={`font-medium text-sm ${t.text} block truncate`}>{acc.label}</span>
+                            <span className={`text-xs ${t.textSec}`}>Disp: {acc.available}</span>
+                          </div>
+                          <div className="flex items-center justify-between mt-1">
+                            <button type="button" onClick={() => handleAccessoryChange(acc.id, currentVal - 1)} className={`w-8 h-8 rounded-full ${isDark ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-100 hover:bg-gray-200'} font-bold flex items-center justify-center`}>-</button>
+                            <input type="number" min="0" max={acc.available} className={`w-12 text-center font-bold bg-transparent border-b ${t.border} outline-none focus:border-blue-500`} value={currentVal} onChange={(e) => handleAccessoryChange(acc.id, parseInt(e.target.value) || 0)} />
+                            <button type="button" onClick={() => handleAccessoryChange(acc.id, currentVal + 1)} className="w-8 h-8 rounded-full bg-blue-100 text-blue-600 hover:bg-blue-200 font-bold flex items-center justify-center">+</button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+                <div className={`${t.card} p-6 rounded-xl shadow-sm border`}>
+                   <h3 className={`text-lg font-bold mb-2 ${t.text}`}>Observaciones</h3>
+                   <textarea className={`w-full border rounded-lg p-3 text-sm ${t.input} ${t.inputFocus}`} rows="3" placeholder="Notas adicionales..." value={observations} onChange={e => setObservations(e.target.value)}></textarea>
+                </div>
+              </div>
+
+              <div className="lg:col-span-1">
+                <div className={`${t.card} p-6 rounded-xl shadow-lg border sticky top-6`}>
+                  <h3 className={`text-xl font-bold mb-4 border-b pb-2 ${t.border} ${t.text}`}>Resumen</h3>
+                  <div className="mb-4">
+                    <div className={`font-bold text-lg ${t.text}`}>{selectedPerson ? selectedPerson.name : ''} {selectedPerson ? selectedPerson.surname : ''}</div>
+                    <div className={`text-xs ${t.textSec}`}>{selectedPerson ? selectedPerson.company : ''}</div>
+                  </div>
+                  <div className="space-y-3 mb-6 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
+                    {cart.handies && cart.handies.map(h => (
+                        <div key={h.id} onClick={() => toggleHandy(h)} className="flex justify-between items-center p-2 rounded text-blue-600 dark:text-blue-400 bg-blue-500/10 cursor-pointer hover:bg-red-500/10 hover:text-red-600 group transition-colors">
+                          <div>
+                            <span className="font-bold group-hover:line-through">Handy #{h.label}</span>
+                            {h.serialNumber && <div className="text-xs opacity-70 group-hover:opacity-50">SN: {h.serialNumber}</div>}
+                          </div>
+                          <Icon name="X" size={16} className="hidden group-hover:block" />
+                          <Icon name="CheckCircle" size={16} className="block group-hover:hidden" />
+                        </div>
+                    ))}
+                    {cart.accessories && Object.keys(cart.accessories).map(accId => {
+                      if(cart.accessories[accId] && cart.accessories[accId] > 0) {
+                         const itemLabel = safeInventory.find(i => i && i.id === accId) ? safeInventory.find(i => i && i.id === accId).label : 'Item';
+                         return (
+                          <div key={accId} onClick={() => handleAccessoryChange(accId, -cart.accessories[accId])} className={`flex justify-between items-center text-sm ${t.textSec} cursor-pointer hover:bg-red-500/10 hover:text-red-600 p-2 rounded group transition-colors`}>
+                            <span className="truncate pr-2 group-hover:line-through">{itemLabel}</span>
+                            <div className="flex items-center gap-2">
+                               <span className="font-bold whitespace-nowrap group-hover:hidden">x {cart.accessories[accId]}</span>
+                               <Icon name="X" size={16} className="hidden group-hover:block" />
+                            </div>
+                          </div>
+                         )
+                      }
+                      return null;
+                    })}
+                  </div>
+                  <Button type="button" onClick={handleConfirmLoan} className="w-full" disabled={(!cart.handies || cart.handies.length === 0) && (!cart.accessories || Object.keys(cart.accessories).filter(k => cart.accessories[k] > 0).length === 0)} isDark={isDark}>Confirmar Entrega</Button>
+                  <button type="button" onClick={() => setStep(1)} className={`w-full mt-2 ${t.textSec} text-sm hover:underline`}>Cambiar Persona</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <Modal isOpen={!!warningModalType} onClose={() => setWarningModalType(null)} title="Confirmar entrega" isDark={isDark}>
+             <div 
+               className="space-y-4 outline-none" 
+               tabIndex={-1}
+               ref={el => { if(el) el.focus(); }}
+               onKeyDown={(e) => { if(e.key === 'Enter') { e.preventDefault(); executeLoanConfirmation(); } }}
+             >
+                <p className={`${t.text}`}>
+                   Está a punto de registrar la entrega 
+                   <strong>{warningModalType === 'no_acc' ? ' sin ningún accesorio' : ' sin ningún Handy (sólo accesorios)'}</strong>. 
+                   ¿Desea continuar?
+                </p>
+                <div className="flex gap-4 pt-2">
+                   <Button type="button" onClick={executeLoanConfirmation} className="w-full" isDark={isDark}>Sí, entregar</Button>
+                   <Button type="button" variant="secondary" onClick={() => setWarningModalType(null)} className="w-full" isDark={isDark}>Cancelar</Button>
+                </div>
+             </div>
+          </Modal>
+
+        </div>
+      );
+    };
+
+    const Checkin = ({ inventory, people, loans, addNotification, executeWithConcurrencyControl, setView, isDark }) => {
+      const t = getThemeClasses(isDark);
+
+      const [searchTerm, setSearchTerm] = useState('');
+      const [itemSearchTerm, setItemSearchTerm] = useState(''); 
+      const [companyFilter, setCompanyFilter] = useState('');
+      const [selectedLoan, setSelectedLoan] = useState(null);
+      const [returnState, setReturnState] = useState({});
+      const [returnerName, setReturnerName] = useState(''); 
+      const [isCameraActive, setIsCameraActive] = useState(false);
+
+      const activeLoans = Array.isArray(loans) ? loans.filter(l => l && l.status === 'active') : [];
+      const safePeople = Array.isArray(people) ? people : [];
+
+      const companiesWithLoans = [...new Set(activeLoans.map(l => {
+        const p = safePeople.find(p => p && p.id === l.personId);
+        return p && p.company ? p.company : null;
+      }).filter(Boolean))];
+
+      const filteredLoans = activeLoans.filter(l => {
+        const p = safePeople.find(x => x && x.id === l.personId);
+        if (companyFilter && (!p || p.company !== companyFilter)) return false;
+
+        const searchLower = String(searchTerm).toLowerCase();
+        const textMatch = p && (
+          (p.name && String(p.name).toLowerCase().includes(searchLower)) || 
+          (p.surname && String(p.surname).toLowerCase().includes(searchLower)) ||
+          (p.nickname && String(p.nickname).toLowerCase().includes(searchLower)) ||
+          (p.company && String(p.company).toLowerCase().includes(searchLower)) ||
+          (p.dni && String(p.dni).includes(searchTerm))
+        );
+        
+        let handyMatch = false;
+        if(l.items && Array.isArray(l.items)) {
+           handyMatch = l.items.some(i => i && i.type === 'Handy' && ((i.label && String(i.label).includes(searchTerm)) || (i.serialNumber && String(i.serialNumber).includes(searchTerm))));
+        }
+        return textMatch || handyMatch || searchTerm === '';
+      });
+
+      const handleSelectLoan = (loan) => {
+        setSelectedLoan(loan);
+        const st = {};
+        if(loan.items && Array.isArray(loan.items)) {
+          loan.items.forEach((item, idx) => {
+            if(item) {
+              st[idx] = { 
+                returned: item.unique ? true : false, returnCount: item.unique ? 1 : (item.count || 0), 
+                damaged: false, maxCount: item.count || 1, notes: '', showNotes: false
+              };
+            }
+          });
+        }
+        setReturnState(st);
+        setReturnerName(''); 
+        setItemSearchTerm(''); 
+      };
+
+      const handleReturnCountChange = (idx, newValue) => {
+        setReturnState(prev => {
+          const itemState = prev[idx] ? prev[idx] : {returnCount: 0, maxCount: 1};
+          let parsedValue = parseInt(newValue, 10);
+          if(isNaN(parsedValue)) parsedValue = 0;
+          return { ...prev, [idx]: { ...itemState, returnCount: Math.max(0, Math.min(parsedValue, itemState.maxCount)) } };
+        });
+      };
+
+      const toggleNotes = (idx) => {
+        setReturnState(prev => ({...prev, [idx]: {...prev[idx], showNotes: !prev[idx].showNotes}}));
+      };
+
+      const triggerItemSearchAction = (text) => {
+          const searchLower = String(text).toLowerCase();
+          if (!selectedLoan || !selectedLoan.items) return;
+
+          const foundIdx = selectedLoan.items.findIndex(item => 
+             item && item.type === 'Handy' && 
+             ((item.serialNumber && String(item.serialNumber).toLowerCase() === searchLower) || 
+              (item.label && String(item.label).toLowerCase() === searchLower))
+          );
+
+          if (foundIdx !== -1) {
+             setReturnState(prev => ({...prev, [foundIdx]: {...prev[foundIdx], returned: true}}));
+             addNotification(`Handy #${selectedLoan.items[foundIdx].label} marcado para devolver.`, 'success');
+          } else {
+             if (String(text).length > 5 && !String(text).startsWith('752')) {
+                addNotification('Código inválido. Escanee un S/N que comience con "752".', 'error');
+             } else {
+                addNotification('El equipo escaneado no pertenece a este préstamo.', 'error');
+             }
+          }
+          setItemSearchTerm(''); 
+      };
+
+      const handleItemSearchKeyDown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          triggerItemSearchAction(e.currentTarget.value);
+        }
+      };
+
+      const handleCameraScanCheckin = (text) => {
+         setIsCameraActive(false);
+         setItemSearchTerm(text);
+         setTimeout(() => triggerItemSearchAction(text), 100);
+      };
+
+      const handleConfirmReturn = () => {
+        executeWithConcurrencyControl('Devolución procesada correctamente', (fresh, operatorName) => {
+           const freshInv = [...fresh.inventory];
+           const freshLoans = [...fresh.loans];
+           const freshHist = [...fresh.history];
+           
+           const currentLoanIndex = freshLoans.findIndex(l => l && selectedLoan && l.id === selectedLoan.id);
+           if (currentLoanIndex === -1 || freshLoans[currentLoanIndex].status !== 'active') {
+              throw new Error("El préstamo ya no está activo o fue cerrado por otro usuario.");
+           }
+           const activeLoan = freshLoans[currentLoanIndex];
+
+           let newLoanItems = [];
+           let hasPending = false;
+           
+           const currentLoanPerson = fresh.people.find(p => p && p.id === activeLoan.personId);
+           const defaultName = currentLoanPerson ? `${currentLoanPerson.name} ${currentLoanPerson.surname}` : 'Desconocido';
+           const finalReturnerName = returnerName.trim() !== '' ? returnerName.trim() : defaultName;
+           const companyName = currentLoanPerson && currentLoanPerson.company ? currentLoanPerson.company : '';
+
+           if(activeLoan.items && Array.isArray(activeLoan.items)) {
+             activeLoan.items.forEach((item, idx) => {
+               if(!item) return;
+               const state = returnState[idx] ? returnState[idx] : {};
+               const isDamaged = state.damaged ? true : false;
+               const combinedNotes = state.notes ? `${isDamaged ? 'DAÑADO. ' : ''}${state.notes}` : (isDamaged ? 'Devuelto Dañado' : 'OK');
+
+               if (item.unique) {
+                 if (state.returned) {
+                   let invIdx = freshInv.findIndex(i => i && i.id === item.id);
+                   if (invIdx !== -1) {
+                      freshHist.unshift({
+                        id: `HIS${Date.now()}-${Math.random().toString(36).substring(2, 9)}`, itemId: item.id, 
+                        itemName: `Handy #${formatLabel(item.label)}`, action: 'return', date: new Date().toLocaleString(), 
+                        person: finalReturnerName, company: companyName, notes: combinedNotes, isDamage: isDamaged, operator: operatorName
+                      });
+                      const finalInvNotes = state.notes ? (freshInv[invIdx].notes ? `${freshInv[invIdx].notes} | Devuelto: ${state.notes}` : state.notes) : freshInv[invIdx].notes;
+                      freshInv[invIdx] = { ...freshInv[invIdx], status: 'disponible', condition: isDamaged ? 'dañado' : 'bueno', notes: isDamaged ? 'Marcado dañado en devolución' : finalInvNotes };
+                   }
+                 } else {
+                   newLoanItems.push(item);
+                   hasPending = true;
+                 }
+               } else {
+                 const returnedAmount = state.returnCount ? state.returnCount : 0;
+                 const pendingAmount = item.count - returnedAmount;
+                 if (returnedAmount > 0) {
+                   let invIdx = freshInv.findIndex(i => i && i.id === item.id);
+                   if (invIdx !== -1) {
+                      freshInv[invIdx].available = (freshInv[invIdx].available || 0) + returnedAmount;
+                      freshHist.unshift({
+                        id: `HIS${Date.now()}-${Math.random().toString(36).substring(2, 9)}`, itemId: item.id, 
+                        itemName: item.label, action: 'return', date: new Date().toLocaleString(), 
+                        person: finalReturnerName, company: companyName, notes: `Devolvió ${returnedAmount}x ${item.label}. ${state.notes ? state.notes : ''}`, isDamage: false, operator: operatorName
+                      });
+                   }
+                 }
+                 if (pendingAmount > 0) {
+                   newLoanItems.push({ ...item, count: pendingAmount });
+                   hasPending = true;
+                 }
+               }
+             });
+           }
+
+           if (hasPending) {
+              freshLoans[currentLoanIndex] = { ...activeLoan, items: newLoanItems, observations: (activeLoan.observations ? activeLoan.observations : '') + " | Devolución parcial" };
+           } else {
+              freshLoans[currentLoanIndex] = { ...activeLoan, status: 'returned', returnDate: new Date().toISOString() };
+           }
+
+           return { inventory: freshInv, loans: freshLoans, history: freshHist };
+        }, false);
+      };
+
+      return (
+        <div className="max-w-4xl mx-auto animate-fadeIn">
+          {isCameraActive && selectedLoan && <MobileScanner expectedType="handy" onScan={handleCameraScanCheckin} onClose={() => setIsCameraActive(false)} />}
+          
+          <div className="flex items-center justify-between mb-6">
+            <h2 className={`text-2xl font-bold ${t.text}`}>Devolución</h2>
+            <Button variant="secondary" onClick={() => setView('dashboard')} isDark={isDark}>Volver</Button>
+          </div>
+
+          {!selectedLoan ? (
+            <>
+              <div className={`${t.card} p-6 rounded-xl shadow-sm border flex flex-col md:flex-row gap-4 mb-6`}>
+                <div className="flex-1 flex items-center gap-4">
+                  <Icon name="Search" className={`${t.textSec}`} />
+                  <input className={`flex-1 text-lg outline-none bg-transparent ${t.text}`} placeholder="Buscar por apodo, nombre, S/N..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} autoFocus />
+                </div>
+                <div className="md:w-64 border-t md:border-t-0 md:border-l border-gray-200 dark:border-gray-700 pt-4 md:pt-0 md:pl-4">
+                  <select className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={companyFilter} onChange={e => setCompanyFilter(e.target.value)}>
+                    <option value="">Todas las Áreas/Empresas</option>
+                    {companiesWithLoans.map((c, i) => <option key={i} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredLoans.map(loan => {
+                  const person = safePeople.find(p => p && p.id === loan.personId);
+                  return (
+                    <div key={loan.id} onClick={() => handleSelectLoan(loan)}
+                      className={`${t.card} p-5 rounded-xl border cursor-pointer hover:shadow-md transition-all`}>
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                          <div className={`font-bold text-lg ${t.text}`}>
+                             {person && person.name ? person.name : ''} {person && person.nickname ? `"${person.nickname}"` : ''} {person && person.surname ? person.surname : ''}
+                          </div>
+                          <div className={`text-sm ${t.textSec}`}>{person && person.company ? person.company : ''}</div>
+                        </div>
+                        <span className="text-xs font-bold bg-green-100 text-green-700 px-2 py-1 rounded">Activo</span>
+                      </div>
+                      
+                      <div className="flex flex-wrap gap-2 mt-3">
+                        {loan.items && Array.isArray(loan.items) && loan.items.map((item, idx) => {
+                          if(!item) return null;
+                          return (
+                            <div key={idx} className={`px-2 py-1 rounded text-xs font-medium border flex items-center gap-1 
+                              ${item.unique ? 'bg-blue-500/10 text-blue-600 border-blue-500/20' : 'bg-orange-500/10 text-orange-600 border-orange-500/20'}`}>
+                              {item.unique ? <Icon name="Radio" size={12}/> : <Icon name="Zap" size={12}/>}
+                              {item.unique ? `Handy #${item.label}` : `${item.label} (${item.count})`}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+                {filteredLoans.length === 0 && <p className={`col-span-2 text-center py-10 ${t.textSec}`}>No hay préstamos coincidentes</p>}
+              </div>
+            </>
+          ) : (
+            <div className={`${t.card} p-8 rounded-xl shadow-lg animate-fadeIn`}>
+               <div className={`flex justify-between items-center border-b pb-4 mb-6 ${t.border}`}>
+                 <h3 className={`text-xl font-bold ${t.text}`}>Confirmar Devolución</h3>
+                 <button type="button" onClick={() => setSelectedLoan(null)} className={t.textSec}><Icon name="X" /></button>
+               </div>
+
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  <div className="bg-blue-50/50 dark:bg-blue-900/10 p-4 rounded-lg border border-blue-100 dark:border-blue-800">
+                    <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>¿Quién entrega los equipos? (Opcional)</label>
+                    <datalist id="all-people-list">
+                        {safePeople.map(p => p && <option key={p.id} value={`${p.name} ${p.surname}`} />)}
+                    </datalist>
+                    {(() => {
+                        const originalPerson = safePeople.find(p => p && selectedLoan && p.id === selectedLoan.personId);
+                        const placeholderText = originalPerson && originalPerson.name ? `Dejar en blanco si devuelve: ${originalPerson.name}` : 'Nombre...';
+                        return (
+                          <input 
+                            list="all-people-list"
+                            className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} 
+                            placeholder={placeholderText} 
+                            value={returnerName} 
+                            onChange={e => setReturnerName(e.target.value)} 
+                          />
+                        )
+                    })()}
+                  </div>
+
+                  <div className="bg-gray-50 dark:bg-gray-800 p-4 rounded-lg border border-gray-200 dark:border-gray-700">
+                    <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Escaneo Rápido (S/N o Etiqueta)</label>
+                    <div className="relative flex items-center">
+                      <Icon name="Barcode" className={`absolute left-2 top-2.5 ${t.textSec}`} size={18} />
+                      <div className="w-full flex">
+                         <input 
+                           type="text"
+                           className={`w-full pl-9 pr-10 py-2 rounded-lg border ${t.input} ${t.inputFocus}`}
+                           placeholder="Escanear equipo..."
+                           value={itemSearchTerm}
+                           onChange={e => setItemSearchTerm(e.target.value)}
+                           onKeyDown={handleItemSearchKeyDown}
+                           autoFocus
+                         />
+                      </div>
+                      <button type="button" onClick={() => setIsCameraActive(true)} className="absolute right-1 p-1.5 text-blue-500 hover:bg-blue-100 rounded-md transition-colors"><Icon name="Camera" size={18}/></button>
+                    </div>
+                  </div>
+               </div>
+
+               <div className="space-y-4 mb-8 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
+                 {selectedLoan.items && Array.isArray(selectedLoan.items) && selectedLoan.items.map((item, idx) => {
+                   if(!item) return null;
+                   const state = returnState[idx] ? returnState[idx] : {};
+                   const isActive = item.unique ? state.returned : state.returnCount > 0;
+                   return (
+                     <div key={idx} className={`p-4 rounded-lg border ${t.border} ${isActive ? t.subCard : 'bg-transparent opacity-60'}`}>
+                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                         <div className="flex items-center gap-3">
+                           {item.unique && (
+                             <input type="checkbox" className="w-5 h-5" checked={state.returned ? true : false} 
+                                onChange={e => setReturnState(prev => ({...prev, [idx]: {...prev[idx], returned: e.target.checked}}))} />
+                           )}
+                           <div>
+                             <div className={`font-bold flex items-center gap-2 ${t.text}`}>
+                               {item.unique ? <Icon name="Radio" size={16}/> : <Icon name="Package" size={16}/>}
+                               {item.label ? item.label : item.type} {item.unique && `#${item.label}`}
+                             </div>
+                             {item.unique && item.serialNumber && <div className={`text-xs mt-1 ${t.textSec}`}>SN: {item.serialNumber}</div>}
+                             {!item.unique && <div className={`text-xs mt-1 ${t.textSec}`}>Prestados: {item.count}</div>}
+                           </div>
+                         </div>
+
+                         <div className="flex items-center gap-4">
+                           {!item.unique && (
+                             <div className={`flex items-center gap-2 px-2 py-1 rounded border ${t.border} ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
+                               <button type="button" onClick={() => handleReturnCountChange(idx, -1)} className={`w-6 h-6 flex items-center justify-center rounded ${isDark ? 'bg-gray-700 hover:bg-gray-600 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-800'}`}>-</button>
+                               <input 
+                                  type="number" 
+                                  min="0" 
+                                  max={item.count}
+                                  className={`w-12 text-center font-bold bg-transparent border-b ${t.border} outline-none focus:border-blue-500`}
+                                  value={state.returnCount || 0}
+                                  onChange={(e) => handleReturnCountChange(idx, parseInt(e.target.value) || 0)}
+                               />
+                               <button type="button" onClick={() => handleReturnCountChange(idx, 1)} className="w-6 h-6 flex items-center justify-center bg-blue-100 text-blue-600 rounded hover:bg-blue-200">+</button>
+                               <span className={`text-xs ml-1 ${t.textSec}`}>Devolver</span>
+                             </div>
+                           )}
+
+                           {isActive && (
+                             <>
+                               {item.unique && (
+                                 <label className={`flex items-center gap-2 cursor-pointer px-3 py-1 rounded border ${t.border} hover:border-red-500/50 ${isDark ? 'bg-gray-800' : 'bg-white'}`}>
+                                   <input type="checkbox" className="w-4 h-4 text-red-600 rounded" checked={state.damaged ? true : false} 
+                                     onChange={e => setReturnState(prev => ({...prev, [idx]: {...prev[idx], damaged: e.target.checked}}))} />
+                                   <span className={`text-sm ${state.damaged ? "text-red-600 font-bold" : t.textSec}`}>DAÑADO</span>
+                                 </label>
+                               )}
+                               <button type="button" onClick={() => toggleNotes(idx)} className={`flex items-center gap-1 text-sm font-medium ${state.showNotes || state.notes ? 'text-blue-600' : t.textSec} hover:text-blue-500`}>
+                                 <Icon name="FileText" size={16}/> Obs.
+                               </button>
+                             </>
+                           )}
+                         </div>
+                       </div>
+                       
+                       {isActive && state.showNotes && (
+                         <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                           <input 
+                              type="text" 
+                              className={`w-full p-2 text-sm rounded border ${t.input} ${t.inputFocus}`} 
+                              placeholder={`Observaciones para ${item.type} (roturas, fallas, faltantes)...`}
+                              value={state.notes ? state.notes : ''}
+                              onChange={e => setReturnState(prev => ({...prev, [idx]: {...prev[idx], notes: e.target.value}}))}
+                           />
+                         </div>
+                       )}
+                     </div>
+                   );
+                 })}
+               </div>
+               
+               <div className="bg-blue-500/10 p-4 rounded-lg mb-4 text-sm text-blue-600 dark:text-blue-400">
+                  {selectedLoan.items.some((item, idx) => {
+                     const s = returnState[idx];
+                     if (!s || !item) return false;
+                     return item.unique ? !s.returned : (s.maxCount > s.returnCount);
+                  }) 
+                    ? "⚠️ Atención: Se registrará una devolución PARCIAL. El préstamo seguirá activo con los ítems pendientes."
+                    : "✅ Se registrará la devolución TOTAL y se cerrará el préstamo."
+                  }
+               </div>
+
+               <Button type="button" onClick={handleConfirmReturn} className="w-full" isDark={isDark}>Procesar Devolución</Button>
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    const InventoryView = ({ inventory, addNotification, executeWithConcurrencyControl, history, isDark }) => {
+      const t = getThemeClasses(isDark);
+      const safeInventory = Array.isArray(inventory) ? inventory : [];
+
+      const [manageMode, setManageMode] = useState('add'); 
+      const [newItem, setNewItem] = useState({ type: 'Handy', label: '', serialNumber: '', qty: 1, notes: '', newType: '' });
+      const [removeItem, setRemoveItem] = useState({ id: '', qty: 1, reason: 'Embalado / Retirado', notes: '' });
+      const [bulkImportData, setBulkImportData] = useState('');
+      
+      const [statusFilter, setStatusFilter] = useState('all');
+      const [searchTerm, setSearchTerm] = useState(''); 
+      const [showManageModal, setShowManageModal] = useState(false);
+      const [historyModalItem, setHistoryModalItem] = useState(null);
+      const [editItem, setEditItem] = useState(null); 
+      const [isCameraActive, setIsCameraActive] = useState(false);
+      const [selectedItems, setSelectedItems] = useState([]);
+      const [fastScanState, setFastScanState] = useState({ isOpen: false, action: 'pack', input: '', logs: [] });
+      
+      const serialInputRef = useRef(null);
+      const labelInputRef = useRef(null);
+
+      useEffect(() => {
+        if (showManageModal && manageMode === 'add' && newItem.type === 'Handy' && !isCameraActive) {
+           setTimeout(() => { if (serialInputRef.current) serialInputRef.current.focus(); }, 100);
+        }
+      }, [showManageModal, newItem.type, manageMode, isCameraActive]);
+
+      const handleCameraScanInventory = (text) => {
+         setIsCameraActive(false);
+         setNewItem(prev => ({...prev, serialNumber: text}));
+         setTimeout(() => {
+            if (text && !String(text).startsWith('752')) {
+               addNotification('El S/N escaneado debe comenzar con "752"', 'error');
+               setNewItem(prev => ({...prev, serialNumber: ''}));
+               return;
+            }
+            if (labelInputRef.current) labelInputRef.current.focus(); 
+         }, 100);
+      };
+
+      const handleCameraScanFast = (text) => {
+         setIsCameraActive(false);
+         handleFastScanSubmit({ key: 'Enter', preventDefault: () => {}, currentTarget: { value: text } });
+      };
+
+      const handleOpenManageModal = () => {
+         try {
+             const lbl = getSuggestedLabel(safeInventory);
+             setNewItem({ type: 'Handy', label: lbl, serialNumber: '', qty: 1, notes: '', newType: '' });
+             setManageMode('add');
+             setShowManageModal(true);
+         } catch(e) {
+             console.error(e);
+         }
+      };
+
+      const handleOpenFastScan = () => {
+         try {
+             setFastScanState(prev => ({...prev, isOpen: true, logs: []}));
+         } catch (e) {
+             console.error(e);
+         }
+      };
+
+      const handleAddItem = () => {
+        if (newItem.type === 'Handy') {
+           if (!newItem.serialNumber || !newItem.label) return addNotification('S/N y Etiqueta son obligatorios', 'error');
+           if (!String(newItem.serialNumber).startsWith('752')) return addNotification('El Número de Serie debe comenzar con "752"', 'error');
+           
+           executeWithConcurrencyControl('Equipo dado de alta correctamente', (fresh, op) => {
+              const formattedLabel = formatLabel(newItem.label);
+              if (fresh.inventory.find(i => i && i.serialNumber && String(i.serialNumber).toLowerCase() === String(newItem.serialNumber).toLowerCase() && i.type === 'Handy')) {
+                 throw new Error(`El S/N ya pertenece a otro equipo`);
+              }
+              if (fresh.inventory.find(i => i && i.label === formattedLabel && i.type === 'Handy')) {
+                 throw new Error(`Ya existe la etiqueta #${formattedLabel}`);
+              }
+              
+              const newHandy = {
+                 id: `H${Date.now()}`, type: 'Handy', label: formattedLabel, serialNumber: newItem.serialNumber,
+                 status: 'disponible', condition: 'bueno', notes: newItem.notes, unique: true, hasProtocol: false
+              };
+              
+              fresh.inventory.push(newHandy);
+              fresh.history.unshift({
+                 id: `HIS${Date.now()}`, itemId: newHandy.id, itemName: `Handy #${formattedLabel}`, action: 'create', 
+                 date: new Date().toLocaleString(), person: 'Sistema', notes: newItem.notes, isDamage: false, operator: op
+              });
+
+              setNewItem(prev => ({ ...prev, label: getSuggestedLabel(fresh.inventory), serialNumber: '', qty: 1, notes: '' }));
+              setTimeout(() => { if (serialInputRef.current) serialInputRef.current.focus(); }, 50);
+
+              return { inventory: fresh.inventory, history: fresh.history };
+           }, true);
+
+        } else if (newItem.type === 'NEW_ACC') {
+           if (!newItem.label) return addNotification('Ingrese nombre del accesorio', 'error');
+           executeWithConcurrencyControl('Accesorio creado correctamente', (fresh) => {
+               const newAcc = { 
+                 id: `ACC_${Date.now()}`, type: newItem.label, label: newItem.label, 
+                 total: parseInt(newItem.qty || 1), available: parseInt(newItem.qty || 1), unique: false 
+               };
+               fresh.inventory.push(newAcc);
+               setNewItem({...newItem, type: 'Handy', label: getSuggestedLabel(fresh.inventory)});
+               return { inventory: fresh.inventory };
+           }, true);
+        } else {
+           executeWithConcurrencyControl('Stock actualizado correctamente', (fresh) => {
+               let found = false;
+               fresh.inventory = fresh.inventory.map(i => {
+                 if (i && i.type === newItem.type && !i.unique) {
+                   found = true;
+                   return { ...i, total: (i.total || 0) + parseInt(newItem.qty || 0), available: (i.available || 0) + parseInt(newItem.qty || 0) };
+                 }
+                 return i;
+               });
+               if (!found) throw new Error("No se encontró el accesorio a actualizar.");
+               return { inventory: fresh.inventory };
+           }, true);
+        }
+      };
+
+      const handleBulkImport = () => {
+         if (!bulkImportData.trim()) return addNotification('Ingrese datos para importar', 'error');
+         const lines = bulkImportData.split('\n').filter(l => l.trim() !== '');
+         
+         executeWithConcurrencyControl('', (fresh, op) => {
+             let newItemsCount = 0;
+             let errors = 0;
+
+             lines.forEach((line, idx) => {
+                const parts = line.split(/[\t,;]/).map(s => s.trim()).filter(Boolean);
+                if (parts.length >= 2) {
+                   const label = formatLabel(parts[0]);
+                   const serial = String(parts[1] || '');
+                   const notes = parts[2] || '';
+
+                   if (!serial.startsWith('752') || fresh.inventory.find(i => i.label === label && i.type === 'Handy') || fresh.inventory.find(i => i.serialNumber === serial && i.type === 'Handy')) {
+                      errors++;
+                   } else {
+                      const newItemObj = {
+                         id: `H${Date.now()}_${idx}`, type: 'Handy', label: label, serialNumber: serial,
+                         status: 'disponible', condition: 'bueno', notes: notes, unique: true, hasProtocol: false
+                      };
+                      fresh.inventory.push(newItemObj);
+                      fresh.history.unshift({
+                         id: `HIS${Date.now()}_${idx}`, itemId: newItemObj.id, itemName: `Handy #${label}`, action: 'create', 
+                         date: new Date().toLocaleString(), person: 'Sistema', notes: `Importación masiva. ${notes}`, isDamage: false, operator: op
+                      });
+                      newItemsCount++;
+                   }
+                } else {
+                   errors++;
+                }
+             });
+
+             if (newItemsCount > 0) {
+                setBulkImportData('');
+                setManageMode('add');
+                addNotification(`Se importaron ${newItemsCount} equipos. ${errors > 0 ? `(${errors} omitidos)` : ''}`, 'success');
+                return { inventory: fresh.inventory, history: fresh.history };
+             } else {
+                throw new Error('No se pudo importar ningún equipo válido. Verifique el formato y prefijo 752.');
+             }
+         }, true);
+      };
+
+      const handleRemoveBulkItem = () => {
+        if (!removeItem.id) return addNotification('Seleccione un accesorio', 'error');
+        const qty = parseInt(removeItem.qty || 0);
+        if (qty <= 0) return addNotification('Cantidad no válida', 'error');
+        
+        executeWithConcurrencyControl('Baja de stock procesada correctamente', (fresh, op) => {
+            const bulkItem = fresh.inventory.find(i => i && i.id === removeItem.id);
+            if (!bulkItem) throw new Error('El accesorio ya no existe en el inventario.');
+            if (qty > (bulkItem.available || 0)) throw new Error('No hay suficiente stock disponible para dar de baja en este momento.');
+
+            fresh.inventory = fresh.inventory.map(i => {
+              if (i && i.id === bulkItem.id) return { ...i, total: (i.total || 0) - qty, available: (i.available || 0) - qty };
+              return i;
+            });
+
+            const reasonText = removeItem.reason ? removeItem.reason : '';
+            const isBaja = reasonText.includes('Baja') || reasonText.includes('Pérdida');
+            fresh.history.unshift({
+                id: `HIS${Date.now()}`, itemId: bulkItem.id, itemName: bulkItem.label, action: 'status_change', 
+                date: new Date().toLocaleString(), person: 'Sistema', notes: `Se retiraron ${qty} unidades. Motivo: ${reasonText}. ${removeItem.notes ? removeItem.notes : ''}`, isDamage: isBaja, operator: op
+            });
+
+            setRemoveItem(prev => ({...prev, qty: 1, notes: ''}));
+            return { inventory: fresh.inventory, history: fresh.history };
+        }, true);
+      };
+
+      const handleSaveEdit = () => {
+         if (!editItem.label) return addNotification('La etiqueta no puede estar vacía', 'error');
+         if (editItem.unique && (!editItem.serialNumber || !String(editItem.serialNumber).startsWith('752'))) {
+            return addNotification('El S/N no puede estar vacío y debe empezar con "752"', 'error');
+         }
+
+         executeWithConcurrencyControl('Datos actualizados correctamente', (fresh, op) => {
+             const formattedLabel = formatLabel(editItem.label);
+
+             if (editItem.unique && fresh.inventory.find(i => i && i.id !== editItem.id && i.serialNumber && String(i.serialNumber).toLowerCase() === String(editItem.serialNumber).toLowerCase())) {
+                throw new Error('Ese Número de Serie ya está en uso por otro equipo.');
+             }
+             
+             const originalItemIndex = fresh.inventory.findIndex(i => i && i.id === editItem.id);
+             if (originalItemIndex === -1) throw new Error('El equipo ya no se encuentra en el servidor.');
+             const originalItem = fresh.inventory[originalItemIndex];
+
+             let historyNotes = [];
+             if (originalItem.label !== formattedLabel) historyNotes.push(`Etiqueta cambió de #${originalItem.label} a #${formattedLabel}`);
+             if (originalItem.unique && originalItem.serialNumber !== editItem.serialNumber) historyNotes.push(`S/N cambió a ${editItem.serialNumber}`);
+             if (originalItem.condition !== editItem.condition) historyNotes.push(`Condición cambió a: ${editItem.condition ? editItem.condition.toUpperCase() : ''}`);
+             if (originalItem.notes !== editItem.notes) historyNotes.push(`Nuevas Obs: ${editItem.notes}`);
+
+             const finalNotes = historyNotes.length > 0 ? historyNotes.join('. ') : 'Edición sin cambios relevantes';
+             const isDamaged = editItem.condition === 'dañado';
+             
+             fresh.inventory[originalItemIndex] = { ...editItem, label: formattedLabel };
+             
+             fresh.history.unshift({
+                id: `HIS${Date.now()}`, itemId: editItem.id, itemName: `Handy #${formattedLabel}`, action: 'status_change', 
+                date: new Date().toLocaleString(), person: 'Sistema', notes: finalNotes, isDamage: isDamaged, operator: op
+             });
+
+             setEditItem(null);
+             return { inventory: fresh.inventory, history: fresh.history };
+         }, true);
+      };
+
+      const handleKeyDownOnSerial = (e) => {
+        if (e.key === 'Enter') { 
+           e.preventDefault(); 
+           const val = e.currentTarget.value;
+           if (val && !String(val).startsWith('752')) {
+              addNotification('El S/N escaneado debe comenzar con "752"', 'error');
+              setNewItem({...newItem, serialNumber: ''}); // Limpiar campo
+              return;
+           }
+           if (labelInputRef.current) labelInputRef.current.focus(); 
+        }
+      };
+
+      const handleKeyDownOnLabel = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); handleAddItem(); }
+      };
+
+      const handleChangeStatus = (item, newStatus) => {
+        executeWithConcurrencyControl(`Estado actualizado a ${newStatus}`, (fresh, op) => {
+            const idx = fresh.inventory.findIndex(i => i && i.id === item.id);
+            if (idx === -1) throw new Error('Equipo no encontrado en servidor.');
+            fresh.inventory[idx].status = newStatus;
+            
+            fresh.history.unshift({
+                id: `HIS${Date.now()}`, itemId: item.id, itemName: `Handy #${item.label}`, action: 'status_change', 
+                date: new Date().toLocaleString(), person: 'Sistema', notes: `Cambio de estado a: ${newStatus}`, isDamage: false, operator: op
+            });
+
+            return { inventory: fresh.inventory, history: fresh.history };
+        }, true);
+      };
+
+      const handleBulkStatusChange = (newStatus) => {
+        if(selectedItems.length === 0) return;
+        executeWithConcurrencyControl(`Equipos marcados como ${newStatus}`, (fresh, op) => {
+            selectedItems.forEach(id => {
+               const idx = fresh.inventory.findIndex(i => i && i.id === id);
+               if (idx !== -1 && fresh.inventory[idx].status !== 'prestado') {
+                   fresh.inventory[idx].status = newStatus;
+                   if (newStatus === 'embalado') fresh.inventory[idx].hasProtocol = false; // Regla de negocio
+                   
+                   fresh.history.unshift({
+                       id: `HIS${Date.now()}-${Math.random().toString(36).substring(2,7)}`,
+                       itemId: id,
+                       itemName: `Handy #${fresh.inventory[idx].label}`,
+                       action: 'status_change',
+                       date: new Date().toLocaleString(),
+                       person: 'Sistema',
+                       notes: `Cambio de estado masivo a: ${newStatus}${newStatus === 'embalado' ? ' (Protocolo retirado)' : ''}`,
+                       isDamage: false,
+                       operator: op
+                   });
+               }
+            });
+            return { inventory: fresh.inventory, history: fresh.history };
+        }, true);
+        setSelectedItems([]);
+      };
+
+      const handleBulkProtocolChange = (hasProtocol) => {
+        if(selectedItems.length === 0) return;
+        executeWithConcurrencyControl(`Protocolos ${hasProtocol ? 'asignados' : 'retirados'}`, (fresh, op) => {
+            selectedItems.forEach(id => {
+               const idx = fresh.inventory.findIndex(i => i && i.unique && i.type === 'Handy' && i.id === id);
+               if (idx !== -1) {
+                   fresh.inventory[idx].hasProtocol = hasProtocol;
+                   fresh.history.unshift({
+                       id: `HIS${Date.now()}-${Math.random().toString(36).substring(2,7)}`,
+                       itemId: id,
+                       itemName: `Handy #${fresh.inventory[idx].label}`,
+                       action: 'status_change',
+                       date: new Date().toLocaleString(),
+                       person: 'Sistema',
+                       notes: `Protocolo masivo: ${hasProtocol ? 'Asignado' : 'Retirado'}`,
+                       isDamage: false,
+                       operator: op
+                   });
+               }
+            });
+            return { inventory: fresh.inventory, history: fresh.history };
+        }, true);
+        setSelectedItems([]);
+      };
+
+      const handleDelete = (itemId) => {
+        if(confirm('¿Seguro que desea dar de baja definitiva este equipo?')) {
+          executeWithConcurrencyControl('Baja procesada correctamente', (fresh, op) => {
+              const item = fresh.inventory.find(i => i && i.id === itemId);
+              if (!item) throw new Error("El equipo ya había sido eliminado.");
+              
+              fresh.inventory = fresh.inventory.filter(i => i && i.id !== itemId);
+              fresh.history.unshift({
+                  id: `HIS${Date.now()}`, itemId: item.id, itemName: `Handy #${item.label}`, action: 'status_change', 
+                  date: new Date().toLocaleString(), person: 'Sistema', notes: `BAJA DEFINITIVA del equipo`, isDamage: true, operator: op
+              });
+
+              return { inventory: fresh.inventory, history: fresh.history };
+          }, true);
+        }
+      };
+
+      const toggleProtocol = (item) => {
+         const newStatus = !item.hasProtocol;
+         executeWithConcurrencyControl(`Protocolo ${newStatus ? 'asignado' : 'retirado'}`, (fresh, op) => {
+             const idx = fresh.inventory.findIndex(i => i.id === item.id);
+             if (idx === -1) throw new Error('Equipo no encontrado.');
+             fresh.inventory[idx].hasProtocol = newStatus;
+             
+             fresh.history.unshift({
+                 id: `HIS${Date.now()}`, itemId: item.id, itemName: `Handy #${item.label}`, action: 'status_change', 
+                 date: new Date().toLocaleString(), person: 'Sistema', notes: `Protocolo ${newStatus ? 'asignado' : 'retirado'}`, isDamage: false, operator: op
+             });
+
+             return { inventory: fresh.inventory, history: fresh.history };
+         }, true);
+      };
+
+      const handleFastScanSubmit = (e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const scannedText = e.currentTarget.value;
+          
+          if (!scannedText || !String(scannedText).trim()) return;
+          const text = String(scannedText).trim();
+          const currentAction = fastScanState.action; 
+          setFastScanState(prev => ({...prev, input: ''}));
+
+          executeWithConcurrencyControl('', (fresh, op) => {
+              const searchLower = text.toLowerCase();
+              const idx = fresh.inventory.findIndex(i => i && i.unique && i.type === 'Handy' && (String(i.label).toLowerCase() === searchLower || String(i.serialNumber).toLowerCase() === searchLower));
+              
+              if (idx === -1) {
+                  setFastScanState(prev => ({...prev, logs: [{ id: Date.now(), error: true, text: `❌ Error: No se encontró "${text}"` }, ...prev.logs].slice(0, 10)}));
+                  return null; 
+              }
+              
+              const item = fresh.inventory[idx];
+              let actionDesc = '';
+
+              if (currentAction === 'pack') {
+                  if (item.status === 'embalado') {
+                     setFastScanState(prev => ({...prev, logs: [{ id: Date.now(), error: true, text: `⚠️ #${item.label} ya estaba embalado.` }, ...prev.logs].slice(0, 10)}));
+                     return null;
+                  }
+                  if (item.status === 'prestado') {
+                     setFastScanState(prev => ({...prev, logs: [{ id: Date.now(), error: true, text: `❌ Error: #${item.label} está prestado!` }, ...prev.logs].slice(0, 10)}));
+                     return null;
+                  }
+                  item.status = 'embalado';
+                  item.hasProtocol = false;
+                  actionDesc = 'Embalado y prot. retirado';
+              } else if (currentAction === 'unpack') {
+                  if (item.status === 'disponible') {
+                     setFastScanState(prev => ({...prev, logs: [{ id: Date.now(), error: true, text: `⚠️ #${item.label} ya estaba disponible.` }, ...prev.logs].slice(0, 10)}));
+                     return null;
+                  }
+                  if (item.status === 'prestado') {
+                     setFastScanState(prev => ({...prev, logs: [{ id: Date.now(), error: true, text: `❌ Error: #${item.label} está prestado!` }, ...prev.logs].slice(0, 10)}));
+                     return null;
+                  }
+                  item.status = 'disponible';
+                  actionDesc = 'Desembalado (Restaurado a stock)';
+              } else if (currentAction === 'add_protocol') {
+                  if (item.hasProtocol) {
+                     setFastScanState(prev => ({...prev, logs: [{ id: Date.now(), error: true, text: `⚠️ #${item.label} ya tenía protocolo.` }, ...prev.logs].slice(0, 10)}));
+                     return null;
+                  }
+                  item.hasProtocol = true;
+                  actionDesc = 'Protocolo asignado';
+              } else if (currentAction === 'remove_protocol') {
+                  if (!item.hasProtocol) {
+                     setFastScanState(prev => ({...prev, logs: [{ id: Date.now(), error: true, text: `⚠️ #${item.label} no tenía protocolo.` }, ...prev.logs].slice(0, 10)}));
+                     return null;
+                  }
+                  item.hasProtocol = false;
+                  actionDesc = 'Protocolo retirado';
+              }
+
+              fresh.history.unshift({
+                  id: `HIS${Date.now()}`, itemId: item.id, itemName: `Handy #${item.label}`, action: 'status_change', 
+                  date: new Date().toLocaleString(), person: 'Sistema', notes: `Modo Rápido: ${actionDesc}`, isDamage: false, operator: op
+              });
+
+              setFastScanState(prev => ({
+                  ...prev,
+                  logs: [{ id: Date.now(), error: false, text: `✅ #${item.label}: ${actionDesc}` }, ...prev.logs].slice(0, 10)
+              }));
+
+              return { inventory: fresh.inventory, history: fresh.history };
+          }, true);
+      };
+
+      const displayedInventory = safeInventory.filter(i => {
+        if (!i || !i.unique) return false; 
+        if (statusFilter !== 'all' && i.status !== statusFilter) return false;
+        if (searchTerm.trim() !== '') {
+          const lowerSearch = searchTerm.toLowerCase();
+          const matchLabel = i.label && String(i.label).toLowerCase().includes(lowerSearch);
+          const matchSerial = i.serialNumber && String(i.serialNumber).toLowerCase().includes(lowerSearch);
+          return matchLabel || matchSerial;
+        }
+        return true;
+      });
+
+      const handleSelectAll = (e) => {
+         if (e.target.checked) {
+            setSelectedItems(displayedInventory.filter(i => i && i.status !== 'prestado').map(i => i.id));
+         } else {
+            setSelectedItems([]);
+         }
+      };
+
+      const toggleSelectItem = (id) => {
+         setSelectedItems(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+      };
+
+      const bulkAccessories = safeInventory.filter(i => i && !i.unique);
+      const itemHistoryLogs = Array.isArray(history) ? history.filter(h => h && String(h.itemId) === String(historyModalItem ? historyModalItem.id : null)) : [];
+
+      return (
+        <div className="space-y-6 animate-fadeIn">
+           {isCameraActive === 'inventory' && <MobileScanner expectedType="handy" onScan={handleCameraScanInventory} onClose={() => setIsCameraActive(false)} />}
+           {isCameraActive === 'fastscan' && <MobileScanner expectedType="handy" onScan={(t) => { setIsCameraActive(false); handleFastScanSubmit({ key: 'Enter', preventDefault: () => {}, currentTarget: { value: t } }); }} onClose={() => setIsCameraActive(false)} />}
+           
+           <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+              <h2 className={`text-2xl font-bold ${t.text}`}>Inventario Completo</h2>
+              <div className="flex gap-2">
+                 <Button type="button" variant="primary" onClick={handleOpenFastScan} className="bg-indigo-600 hover:bg-indigo-700 text-white"><Icon name="Zap" size={18}/> Escaneo Rápido</Button>
+                 <Button type="button" variant="secondary" onClick={handleOpenManageModal} isDark={isDark}><Icon name="Settings" size={18}/> Gestión Stock</Button>
+              </div>
+           </div>
+           
+           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+              {bulkAccessories.map(acc => (
+                <div key={acc.id} className={`${t.card} p-4 rounded-xl border shadow-sm`}>
+                  <div className={`text-sm ${t.textSec}`}>{acc.label}</div>
+                  <div className={`text-2xl font-bold ${t.text}`}>{acc.available} <span className={`text-sm ${t.textSec}`}>/ {acc.total}</span></div>
+                  <div className="w-full bg-gray-200 dark:bg-gray-700 h-2 rounded-full mt-2 overflow-hidden">
+                    <div className="bg-blue-500 h-full" style={{ width: `${acc.total ? (acc.available / acc.total) * 100 : 0}%` }}></div>
+                  </div>
+                </div>
+              ))}
+           </div>
+
+           <div className="flex flex-col sm:flex-row gap-4 mb-4 justify-between items-start sm:items-center">
+              <div className="flex gap-2 overflow-x-auto pb-2 sm:pb-0 custom-scrollbar w-full sm:w-auto">
+                 {[{ id: 'all', label: 'Todos' }, { id: 'disponible', label: 'Disponibles' }, { id: 'prestado', label: 'Prestados' }, { id: 'embalado', label: 'Embalados' }].map(tab => (
+                   <button type="button" key={tab.id} onClick={() => setStatusFilter(tab.id)} className={`px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${statusFilter === tab.id ? 'bg-blue-600 text-white' : `${isDark ? 'bg-gray-800 text-gray-400 hover:bg-gray-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}`}>
+                     {tab.label}
+                   </button>
+                 ))}
+              </div>
+              <div className="relative w-full sm:w-64">
+                 <Icon name="Search" className={`absolute left-3 top-2.5 ${t.textSec}`} size={18} />
+                 <input type="text" placeholder="Buscar S/N o Etiqueta..." className={`w-full pl-10 pr-4 py-2 rounded-lg border ${t.input} ${t.inputFocus} text-sm`} value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+              </div>
+           </div>
+
+           {selectedItems.length > 0 && (
+             <div className={`flex flex-wrap gap-3 mb-4 p-3 rounded-xl items-center shadow-sm border ${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'}`}>
+                <span className="text-sm font-bold text-blue-600 dark:text-blue-400 pl-2">{selectedItems.length} seleccionados</span>
+                <div className="h-6 border-l border-gray-300 dark:border-gray-600 mx-1"></div>
+                <button type="button" onClick={() => handleBulkStatusChange('embalado')} className="px-3 py-1.5 text-sm font-medium bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition-colors flex items-center gap-1"><Icon name="Archive" size={16}/> Embalar</button>
+                <button type="button" onClick={() => handleBulkStatusChange('disponible')} className="px-3 py-1.5 text-sm font-medium bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors flex items-center gap-1"><Icon name="Box" size={16}/> Restaurar</button>
+                <div className="h-6 border-l border-gray-300 dark:border-gray-600 mx-1"></div>
+                <button type="button" onClick={() => handleBulkProtocolChange(true)} className="px-3 py-1.5 text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors flex items-center gap-1"><Icon name="Tag" size={16}/> + Protocolo</button>
+                <button type="button" onClick={() => handleBulkProtocolChange(false)} className="px-3 py-1.5 text-sm font-medium bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition-colors flex items-center gap-1"><Icon name="Tag" size={16}/> - Protocolo</button>
+             </div>
+           )}
+
+           <div className={`${t.card} rounded-xl shadow-sm overflow-x-auto border custom-scrollbar`}>
+             <table className="w-full text-left min-w-[600px]">
+               <thead className={`text-sm uppercase ${t.th}`}>
+                 <tr>
+                   <th className="p-4 w-12">
+                      <input type="checkbox" className="w-4 h-4" onChange={handleSelectAll} checked={displayedInventory.length > 0 && displayedInventory.filter(i=>i.status !== 'prestado').length > 0 && selectedItems.length === displayedInventory.filter(i=>i.status !== 'prestado').length} />
+                   </th>
+                   <th className="p-4">Identificación</th>
+                   <th className="p-4">Estado</th>
+                   <th className="p-4">Condición</th>
+                   <th className="p-4">Acciones</th>
+                 </tr>
+               </thead>
+               <tbody className={`divide-y ${isDark ? 'divide-gray-700' : 'divide-gray-100'}`}>
+                 {displayedInventory.map(item => (
+                   <tr key={item.id} className={t.hover}>
+                     <td className="p-4">
+                        <input type="checkbox" className="w-4 h-4" disabled={item.status === 'prestado'} checked={selectedItems.includes(item.id)} onChange={() => toggleSelectItem(item.id)} />
+                     </td>
+                     <td className="p-4">
+                       <div className={`font-bold text-lg flex items-center ${t.text}`}>
+                           #{item.label}
+                           {item.hasProtocol && <span title="Con Protocolo / Canales" className="ml-2 inline-flex items-center text-xs bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300 px-1.5 py-0.5 rounded"><Icon name="Tag" size={12} className="mr-1"/> Protocolo</span>}
+                       </div>
+                       {item.serialNumber && <div className={`text-xs ${t.textSec}`}>SN: {item.serialNumber}</div>}
+                     </td>
+                     <td className="p-4">
+                       <span className={`px-2 py-1 rounded text-xs font-bold capitalize ${item.status === 'disponible' ? 'bg-green-100 text-green-700' : item.status === 'prestado' ? 'bg-blue-100 text-blue-700' : item.status === 'embalado' ? 'bg-purple-100 text-purple-700 border border-purple-200' : 'bg-orange-100 text-orange-700'}`}>
+                         {item.status === 'embalado' ? 'Embalado Devol.' : item.status}
+                       </span>
+                     </td>
+                     <td className="p-4">
+                        {item.condition === 'dañado' ? <span className="text-red-600 font-bold flex items-center gap-1"><Icon name="AlertTriangle" size={14}/> Dañado</span> : <span className="text-green-600">Bueno</span>}
+                        {item.notes && <div className={`text-xs mt-1 truncate max-w-[150px] ${t.textSec}`} title={item.notes}>{item.notes}</div>}
+                     </td>
+                     <td className="p-4 flex gap-2">
+                       <button type="button" onClick={() => toggleProtocol(item)} className={`p-2 rounded ${isDark ? 'hover:bg-indigo-900/50 text-indigo-400' : 'hover:bg-indigo-100 text-indigo-600'}`} title={item.hasProtocol ? "Retirar Protocolo" : "Pegar Protocolo"}><Icon name="Tag" size={18} className={item.hasProtocol ? "fill-current" : ""}/></button>
+                       <button type="button" onClick={() => setEditItem({...item})} className={`p-2 rounded ${isDark ? 'hover:bg-blue-900/50 text-blue-400' : 'hover:bg-blue-100 text-blue-600'}`} title="Editar Equipo"><Icon name="Edit" size={18}/></button>
+                       <button type="button" onClick={() => setHistoryModalItem(item)} className={`p-2 rounded ${isDark ? 'hover:bg-gray-600 text-gray-300' : 'hover:bg-gray-200 text-gray-600'}`} title="Ver Historial"><Icon name="History" size={18}/></button>
+                       {item.status !== 'prestado' && (
+                         <>
+                           {item.status !== 'embalado' && <button type="button" onClick={() => handleChangeStatus(item, 'embalado')} className={`p-2 rounded ${isDark ? 'hover:bg-purple-900/50 text-purple-400' : 'hover:bg-purple-100 text-purple-600'}`} title="Embalar para devolución"><Icon name="Archive" size={18}/></button>}
+                           {item.status === 'embalado' && <button type="button" onClick={() => handleChangeStatus(item, 'disponible')} className={`p-2 rounded ${isDark ? 'hover:bg-green-900/50 text-green-400' : 'hover:bg-green-100 text-green-600'}`} title="Restaurar a stock"><Icon name="Box" size={18}/></button>}
+                           <button type="button" onClick={() => handleDelete(item.id)} className={`p-2 rounded ${isDark ? 'hover:bg-red-900/50 text-red-400' : 'hover:bg-red-100 text-red-600'}`} title="Dar de Baja"><Icon name="Trash2" size={18}/></button>
+                         </>
+                       )}
+                     </td>
+                   </tr>
+                 ))}
+               </tbody>
+             </table>
+           </div>
+
+           <Modal isOpen={fastScanState.isOpen} onClose={() => setFastScanState(prev => ({...prev, isOpen: false, logs: []}))} title="Escaneo Rápido (Modo Pistola)" isDark={isDark}>
+             <div className="space-y-6">
+               <div className={`grid grid-cols-2 gap-1 p-1 sm:flex sm:flex-row rounded-lg ${isDark ? 'bg-gray-900' : 'bg-gray-200'}`}>
+                  <button type="button" onClick={() => setFastScanState(prev => ({...prev, action: 'pack'}))} className={`sm:flex-1 py-2 text-xs sm:text-sm font-bold rounded-md transition-colors ${fastScanState.action === 'pack' ? 'bg-white dark:bg-gray-700 shadow text-blue-600 dark:text-blue-400' : t.textSec}`}>📦 Embalar</button>
+                  <button type="button" onClick={() => setFastScanState(prev => ({...prev, action: 'unpack'}))} className={`sm:flex-1 py-2 text-xs sm:text-sm font-bold rounded-md transition-colors ${fastScanState.action === 'unpack' ? 'bg-white dark:bg-gray-700 shadow text-green-600 dark:text-green-400' : t.textSec}`}>📦 Desembalar</button>
+                  <button type="button" onClick={() => setFastScanState(prev => ({...prev, action: 'add_protocol'}))} className={`sm:flex-1 py-2 text-xs sm:text-sm font-bold rounded-md transition-colors ${fastScanState.action === 'add_protocol' ? 'bg-white dark:bg-gray-700 shadow text-indigo-600 dark:text-indigo-400' : t.textSec}`}>🏷️ + Protocolo</button>
+                  <button type="button" onClick={() => setFastScanState(prev => ({...prev, action: 'remove_protocol'}))} className={`sm:flex-1 py-2 text-xs sm:text-sm font-bold rounded-md transition-colors ${fastScanState.action === 'remove_protocol' ? 'bg-white dark:bg-gray-700 shadow text-orange-600 dark:text-orange-400' : t.textSec}`}>❌ - Protocolo</button>
+               </div>
+               
+               <div className={`p-4 rounded-xl border ${isDark ? 'bg-gray-800 border-gray-600' : 'bg-gray-50 border-gray-200'}`}>
+                  <label className={`block text-sm font-medium mb-2 ${t.textSec}`}>
+                     {fastScanState.action === 'pack' ? 'Escanee para marcar como EMBALADO (y quitar protocolo)' : 
+                      fastScanState.action === 'unpack' ? 'Escanee para DESEMBALAR (y restaurar a stock)' :
+                      fastScanState.action === 'add_protocol' ? 'Escanee para ASIGNAR protocolo' : 
+                      'Escanee para RETIRAR protocolo'}
+                  </label>
+                  <div className="relative flex items-center">
+                     <Icon name="Barcode" className={`absolute left-3 top-3.5 ${t.textSec}`} size={20} />
+                     <input 
+                       autoFocus type="text" placeholder="Escanee S/N o Etiqueta..." 
+                       className={`w-full pl-10 pr-12 py-3 border rounded-lg ${t.input} focus:ring-2 focus:ring-blue-500 font-mono text-lg outline-none`}
+                       value={fastScanState.input} onChange={e => setFastScanState(prev => ({...prev, input: e.target.value}))}
+                       onKeyDown={handleFastScanSubmit}
+                     />
+                     <button type="button" onClick={() => setIsCameraActive('fastscan')} className="absolute right-2 p-2 text-blue-500 hover:bg-blue-100 rounded-lg transition-colors"><Icon name="Camera" size={22}/></button>
+                  </div>
+               </div>
+
+               {fastScanState.logs.length > 0 && (
+                  <div className="space-y-2">
+                     <h4 className={`text-xs font-bold uppercase tracking-wider ${t.textSec}`}>Últimos escaneos</h4>
+                     <div className={`p-3 rounded-lg border ${t.border} ${isDark ? 'bg-gray-900' : 'bg-white'} max-h-40 overflow-y-auto space-y-1 custom-scrollbar text-sm font-medium`}>
+                        {fastScanState.logs.map((log, index) => (
+                           <div key={log.id} className={`${log.error ? 'text-red-500' : 'text-green-600 dark:text-green-400'} border-b border-gray-100 dark:border-gray-800 last:border-0 pb-1 last:pb-0 ${index === 0 ? 'animate-pulse' : 'opacity-70'}`}>
+                              {log.text}
+                           </div>
+                        ))}
+                     </div>
+                  </div>
+               )}
+             </div>
+           </Modal>
+
+           <Modal isOpen={showManageModal} onClose={() => setShowManageModal(false)} title="Gestión de Inventario" isDark={isDark}>
+              <div className="space-y-6">
+                <div className="flex gap-4 border-b border-gray-200 dark:border-gray-700 pb-2">
+                  <button type="button" onClick={() => setManageMode('add')} className={`pb-2 px-2 font-medium ${manageMode === 'add' ? 'border-b-2 border-blue-500 text-blue-500' : t.textSec}`}>Alta / Ingreso</button>
+                  <button type="button" onClick={() => setManageMode('import')} className={`pb-2 px-2 font-medium ${manageMode === 'import' ? 'border-b-2 border-blue-500 text-blue-500' : t.textSec}`}>Importación Masiva</button>
+                  <button type="button" onClick={() => setManageMode('remove')} className={`pb-2 px-2 font-medium ${manageMode === 'remove' ? 'border-b-2 border-blue-500 text-blue-500' : t.textSec}`}>Baja / Embalaje</button>
+                </div>
+
+                {manageMode === 'add' && (
+                  <div className="space-y-4 animate-fadeIn">
+                    <div>
+                      <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Tipo de Ítem</label>
+                      <select 
+                        className={`w-full p-2 rounded border ${t.input}`}
+                        value={newItem.type}
+                        onChange={e => {
+                          const newType = e.target.value;
+                          setNewItem({...newItem, type: newType, label: newType === 'Handy' ? getSuggestedLabel(safeInventory) : '', newType: ''});
+                        }}
+                      >
+                        <option value="Handy">Handy (Único)</option>
+                        {bulkAccessories.map((i, idx) => <option key={idx} value={i.type}>{i.label}</option>)}
+                        <option value="NEW_ACC">+ Nuevo tipo de accesorio...</option>
+                      </select>
+                    </div>
+                    
+                    {newItem.type === 'Handy' ? (
+                      <div className="space-y-4">
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Número de Serie (S/N) <span className="text-red-500">*</span></label>
+                          <div className="relative flex items-center">
+                            <Icon name="Barcode" className={`absolute left-3 top-2.5 ${t.textSec}`} size={18} />
+                            <input 
+                              ref={serialInputRef}
+                              className={`w-full pl-10 pr-10 py-2 rounded border ${t.input} ${t.inputFocus}`}
+                              placeholder="Escanee el S/N original..."
+                              value={newItem.serialNumber}
+                              onChange={e => setNewItem({...newItem, serialNumber: e.target.value})}
+                              onKeyDown={handleKeyDownOnSerial}
+                            />
+                            <button type="button" onClick={() => setIsCameraActive('inventory')} className="absolute right-1 p-1 text-blue-500 hover:bg-blue-100 rounded-md transition-colors"><Icon name="Camera" size={18}/></button>
+                          </div>
+                          <p className="text-xs text-gray-400 mt-1 italic">Presione Enter o escanee para saltar a la etiqueta</p>
+                        </div>
+
+                        <div>
+                          <div className="flex justify-between items-end mb-1">
+                             <label className={`block text-sm font-medium ${t.textSec}`}>Etiqueta / Interno <span className="text-red-500">*</span></label>
+                             <button type="button" onClick={() => setNewItem({...newItem, label: getSuggestedLabel(safeInventory)})} className="text-xs text-blue-500 hover:underline">Sugerir libre</button>
+                          </div>
+                          <input 
+                            ref={labelInputRef}
+                            className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`}
+                            placeholder="Ej: 003, 154"
+                            value={newItem.label}
+                            onChange={e => setNewItem({...newItem, label: e.target.value})}
+                            onKeyDown={handleKeyDownOnLabel}
+                          />
+                        </div>
+
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Observaciones iniciales (Opcional)</label>
+                          <textarea 
+                            className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`}
+                            placeholder="Ej: Pantalla rayada..."
+                            rows="2"
+                            value={newItem.notes}
+                            onChange={e => setNewItem({...newItem, notes: e.target.value})}
+                          />
+                        </div>
+                      </div>
+                    ) : newItem.type === 'NEW_ACC' ? (
+                      <div className="space-y-4">
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Nombre del Accesorio <span className="text-red-500">*</span></label>
+                          <input 
+                            className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`}
+                            placeholder="Ej: Funda de Cuero"
+                            value={newItem.label}
+                            onChange={e => setNewItem({...newItem, label: e.target.value})}
+                            autoFocus
+                          />
+                        </div>
+                        <div>
+                          <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Cantidad Inicial</label>
+                          <input 
+                            type="number"
+                            min="1"
+                            className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`}
+                            value={newItem.qty}
+                            onChange={e => setNewItem({...newItem, qty: e.target.value})}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Cantidad a Agregar</label>
+                        <input 
+                          type="number"
+                          min="1"
+                          className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`}
+                          value={newItem.qty}
+                          onChange={e => setNewItem({...newItem, qty: e.target.value})}
+                        />
+                      </div>
+                    )}
+
+                    <Button type="button" onClick={handleAddItem} className="w-full mt-4" isDark={isDark}>Confirmar Alta</Button>
+                  </div>
+                )}
+
+                {manageMode === 'import' && (
+                   <div className="space-y-4 animate-fadeIn">
+                      <p className={`text-sm ${t.textSec}`}>Pegue los datos copiados desde Excel o Google Sheets. El formato debe ser: <br/><b>Etiqueta [Tab] S/N [Tab] Observaciones</b></p>
+                      <textarea 
+                         className={`w-full p-3 rounded border ${t.input} ${t.inputFocus} custom-scrollbar`} 
+                         rows="6" 
+                         placeholder="001   752A91X   Falta clip&#10;002   752B82Y&#10;003   752C73Z   Antena doblada"
+                         value={bulkImportData}
+                         onChange={e => setBulkImportData(e.target.value)}
+                      ></textarea>
+                      <Button type="button" onClick={handleBulkImport} className="w-full mt-2" isDark={isDark}>Procesar Importación</Button>
+                   </div>
+                )}
+
+                {manageMode === 'remove' && (
+                  <div className="space-y-4 animate-fadeIn">
+                    <p className={`text-xs ${t.textSec} mb-2`}>Útil para retirar del inventario activo accesorios rotos o que se embalan en depósito central.</p>
+                    <div>
+                      <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Accesorio a dar de baja</label>
+                      <select 
+                        className={`w-full p-2 rounded border ${t.input}`}
+                        value={removeItem.id}
+                        onChange={e => setRemoveItem({...removeItem, id: e.target.value})}
+                      >
+                        <option value="">Seleccione accesorio...</option>
+                        {bulkAccessories.map((i, idx) => <option key={idx} value={i.id}>{i.label} (Disp: {i.available})</option>)}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                       <div>
+                         <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Cantidad</label>
+                         <input 
+                           type="number"
+                           min="1"
+                           className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`}
+                           value={removeItem.qty}
+                           onChange={e => setRemoveItem({...removeItem, qty: e.target.value})}
+                         />
+                       </div>
+                       <div>
+                         <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Motivo</label>
+                         <select 
+                           className={`w-full p-2 rounded border ${t.input}`}
+                           value={removeItem.reason}
+                           onChange={e => setRemoveItem({...removeItem, reason: e.target.value})}
+                         >
+                           <option>Embalado / Retirado</option>
+                           <option>Baja por rotura/daño</option>
+                           <option>Pérdida comprobada</option>
+                         </select>
+                       </div>
+                    </div>
+                    <div>
+                       <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Detalle (Opcional)</label>
+                       <input 
+                         className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`}
+                         placeholder="Ej: Enviado a casa central..."
+                         value={removeItem.notes}
+                         onChange={e => setRemoveItem({...removeItem, notes: e.target.value})}
+                       />
+                    </div>
+                    <Button type="button" onClick={handleRemoveBulkItem} variant="danger" className="w-full mt-4" isDark={isDark}>Procesar Baja</Button>
+                  </div>
+                )}
+              </div>
+           </Modal>
+
+           <Modal isOpen={!!editItem} onClose={() => setEditItem(null)} title="Editar Equipo" isDark={isDark}>
+              {editItem && (
+                <div className="space-y-4">
+                   <div>
+                      <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Etiqueta / Interno</label>
+                      <input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={editItem.label || ''} onChange={e => setEditItem({...editItem, label: e.target.value})} />
+                   </div>
+                   {editItem.unique && (
+                     <div>
+                        <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Número de Serie (S/N)</label>
+                        <input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={editItem.serialNumber || ''} onChange={e => setEditItem({...editItem, serialNumber: e.target.value})} />
+                     </div>
+                   )}
+                   <div className="flex items-center gap-2 pt-1 pb-1">
+                     <label className={`flex items-center gap-2 cursor-pointer px-3 py-2 rounded border ${t.border} ${editItem.condition === 'dañado' ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' : ''} transition-colors`}>
+                       <input type="checkbox" className="w-4 h-4 text-red-600 rounded" checked={editItem.condition === 'dañado'} onChange={e => setEditItem({...editItem, condition: e.target.checked ? 'dañado' : 'bueno'})} />
+                       <span className={`text-sm font-bold ${editItem.condition === 'dañado' ? "text-red-600 dark:text-red-400" : t.textSec}`}>EQUIPO DAÑADO</span>
+                     </label>
+                   </div>
+                   <div>
+                      <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Observaciones del Equipo</label>
+                      <textarea className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} placeholder="Detalles, reparaciones, estado general..." rows="4" value={editItem.notes || ''} onChange={e => setEditItem({...editItem, notes: e.target.value})} />
+                   </div>
+                   <div className="flex gap-2 pt-2">
+                     <Button type="button" onClick={handleSaveEdit} className="flex-1" isDark={isDark}>Guardar Cambios</Button>
+                     <Button type="button" variant="secondary" onClick={() => setEditItem(null)} isDark={isDark}>Cancelar</Button>
+                   </div>
+                </div>
+              )}
+           </Modal>
+           
+           <Modal isOpen={!!historyModalItem} onClose={() => setHistoryModalItem(null)} title={`Historial - ${historyModalItem?.type || ''} #${historyModalItem?.label || ''}`} isDark={isDark}>
+             <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-2 custom-scrollbar">
+               {itemHistoryLogs.length === 0 && <p className={`${t.textSec} text-center py-4`}>No hay movimientos registrados.</p>}
+               {itemHistoryLogs.map((log, index) => (
+                 <div key={`${log.id}-${index}`} className={`border-l-4 pl-4 py-3 mb-3 bg-white dark:bg-gray-800 rounded-r-xl shadow-sm ${log.isDamage ? 'border-red-500' : 'border-blue-500'}`}>
+                   <div className="flex justify-between items-start mb-2">
+                     <div className={`font-bold text-sm flex items-center gap-1 ${log.isDamage ? 'text-red-500' : t.text}`}>
+                       {log.action === 'loan' ? '📤 Préstamo' : log.action === 'return' ? '📥 Devolución' : log.action === 'status_change' ? '🔄 Cambio de Estado' : '📝 Registro Inicial'}
+                     </div>
+                     <div className={`text-xs font-medium ${t.textSec}`}>{log.date}</div>
+                   </div>
+                   
+                   <div className="space-y-1.5 text-sm mt-2">
+                     {log.person && log.person !== 'Sistema' && (
+                       <div className={t.text}>
+                         <span className={`font-semibold ${t.textSec}`}>A cargo de:</span> {log.person} {log.company ? <span className="opacity-75">({log.company})</span> : ''}
+                       </div>
+                     )}
+                     {log.person === 'Sistema' && (
+                       <div className={t.text}>
+                         <span className={`font-semibold ${t.textSec}`}>Acción de:</span> Sistema / Inventario
+                       </div>
+                     )}
+                     {log.operator && (
+                       <div className="text-blue-600 dark:text-blue-400 text-xs font-medium">
+                         <span className={`font-semibold text-gray-500 dark:text-gray-400`}>Operador:</span> {log.operator}
+                       </div>
+                     )}
+                     {log.notes && (
+                       <div className={`p-2.5 rounded-lg mt-2 italic text-xs border ${isDark ? 'bg-gray-700/50 border-gray-600 text-gray-300' : 'bg-gray-50 border-gray-200 text-gray-600'}`}>
+                         "{log.notes}"
+                       </div>
+                     )}
+                   </div>
+                 </div>
+               ))}
+             </div>
+           </Modal>
+        </div>
+      );
+    };
+
+    const PeopleView = ({ people, setPeople, history, addNotification, setView, isDark, executeWithConcurrencyControl }) => {
+      const t = getThemeClasses(isDark);
+      const safePeople = Array.isArray(people) ? people : [];
+      const safeHistory = Array.isArray(history) ? history : [];
+
+      const [searchTerm, setSearchTerm] = useState('');
+      const [editPerson, setEditPerson] = useState(null); 
+      const [historyFilter, setHistoryFilter] = useState(null); 
+      const [isCameraActive, setIsCameraActive] = useState(false);
+
+      const uniqueCompanies = [...new Set(safePeople.map(p => p.company).filter(Boolean))];
+
+      const handleCameraScanPeople = (text) => {
+         setIsCameraActive(false);
+         setSearchTerm(text);
+      };
+
+      const filteredPeople = safePeople.filter(p => {
+        if(!p || typeof p !== 'object') return false;
+        const searchLower = String(searchTerm).toLowerCase();
+        return (p.name && String(p.name).toLowerCase().includes(searchLower)) || 
+               (p.surname && String(p.surname).toLowerCase().includes(searchLower)) ||
+               (p.nickname && String(p.nickname).toLowerCase().includes(searchLower)) ||
+               (p.company && String(p.company).toLowerCase().includes(searchLower)) ||
+               (p.dni && String(p.dni).includes(searchTerm));
+      });
+
+      const handleSavePerson = () => {
+        if (!editPerson.name || !editPerson.surname || !editPerson.dni) return addNotification('Nombre, Apellido y DNI son obligatorios', 'error');
+
+        const pToSave = {
+           ...editPerson,
+           name: String(editPerson.name).trim().toUpperCase(),
+           surname: String(editPerson.surname).trim().toUpperCase(),
+           nickname: editPerson.nickname ? String(editPerson.nickname).trim().toUpperCase() : ''
+        };
+
+        executeWithConcurrencyControl(editPerson.id ? 'Datos actualizados correctamente' : 'Persona registrada correctamente', (fresh) => {
+            if (pToSave.id) { 
+              const duplicate = fresh.people.find(p => p && String(p.dni) === String(pToSave.dni) && p.id !== pToSave.id);
+              if (duplicate) throw new Error('Ya existe otra persona con ese DNI registrada por otro usuario.');
+              fresh.people = fresh.people.map(p => p && p.id === pToSave.id ? pToSave : p);
+            } else { 
+              const duplicate = fresh.people.find(p => p && String(p.dni) === String(pToSave.dni));
+              if (duplicate) throw new Error('El DNI ya fue registrado por otro usuario.');
+              fresh.people.unshift({ ...pToSave, id: `P${Date.now()}` });
+            }
+            setEditPerson(null);
+            return { people: fresh.people };
+        }, true);
+      };
+
+      const getStats = (type, value) => {
+        const logs = safeHistory.filter(h => h && (type === 'person' ? h.person === value : h.company === value));
+        const returns = logs.filter(h => h && h.action === 'return').length;
+        const damages = logs.filter(h => h && h.isDamage).length;
+        return { total: logs.length, returns, damages, logs };
+      };
+
+      return (
+        <div className="space-y-6">
+           {isCameraActive && <MobileScanner expectedType="person" onScan={handleCameraScanPeople} onClose={() => setIsCameraActive(false)} />}
+           <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+              <h2 className={`text-2xl font-bold ${t.text}`}>Directorio de Personas</h2>
+              <div className="flex gap-2">
+                 <Button type="button" onClick={() => setEditPerson({ name: '', surname: '', dni: '', nickname: '', company: '', phone: '' })} isDark={isDark}><Icon name="UserPlus" size={18}/> Nueva Persona</Button>
+                 <Button type="button" variant="secondary" onClick={() => setView('dashboard')} isDark={isDark}>Volver</Button>
+              </div>
+           </div>
+
+           <div className={`${t.card} p-4 rounded-xl shadow-sm border flex gap-4 mb-6 relative items-center`}>
+             <Icon name="Search" className={`absolute left-6 ${t.textSec}`} size={18} />
+             <input className={`w-full pl-10 pr-10 py-2 border rounded-lg outline-none bg-transparent ${t.text} ${t.inputFocus} text-sm sm:text-base`} placeholder="Buscar por DNI, Nombre o Apodo..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+             <button type="button" onClick={() => setIsCameraActive(true)} className="absolute right-4 p-1 text-blue-500 hover:bg-blue-100 rounded-md transition-colors"><Icon name="Camera" size={20}/></button>
+           </div>
+
+           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredPeople.map(p => {
+                 const personName = `${p.name} ${p.surname}`;
+                 const stats = getStats('person', personName);
+                 return (
+                  <div key={p.id} className={`${t.card} p-5 rounded-xl border relative group`}>
+                     <div className="absolute top-4 right-4 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button type="button" onClick={() => setHistoryFilter({type: 'person', value: personName})} className={`p-2 rounded-full ${isDark ? 'bg-gray-700 hover:bg-gray-600 text-blue-400' : 'bg-blue-50 hover:bg-blue-100 text-blue-600'}`} title="Ver Historial Persona"><Icon name="History" size={16}/></button>
+                        <button type="button" onClick={() => setEditPerson({...p})} className={`p-2 rounded-full ${isDark ? 'bg-gray-700 hover:bg-gray-600 text-gray-300' : 'bg-gray-100 hover:bg-gray-200 text-gray-600'}`} title="Editar Persona"><Icon name="Edit" size={16}/></button>
+                     </div>
+                     
+                     <div className={`font-bold text-lg ${t.text}`}>{p.surname}, {p.name}</div>
+                     {p.nickname && <div className={`text-sm italic ${t.textSec}`}>"{p.nickname}"</div>}
+                     
+                     <div className={`mt-3 space-y-2 text-sm ${t.textSec}`}>
+                       <div className="flex gap-2 items-center">
+                          <strong className="w-16">DNI:</strong> {p.dni}
+                       </div>
+                       <div className="flex gap-2 items-center">
+                          <strong className="w-16">Tel:</strong> {p.phone ? p.phone : '-'}
+                       </div>
+                       <div className="flex gap-2 items-center justify-between border-t border-gray-100 dark:border-gray-700 pt-2 mt-2">
+                          <span className="flex items-center gap-2"><Icon name="Building" size={14}/> {p.company ? p.company : 'Sin Empresa'}</span>
+                          {p.company && (
+                            <button type="button" onClick={() => setHistoryFilter({type: 'company', value: p.company})} className="text-blue-500 hover:underline text-xs flex items-center gap-1" title="Historial del Área">
+                              <Icon name="History" size={12}/> Ver Área
+                            </button>
+                          )}
+                       </div>
+                       {stats.total > 0 && (
+                         <div className={`text-xs mt-2 px-2 py-1 rounded inline-block ${stats.damages > 0 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                            {stats.damages > 0 ? `⚠️ ${stats.damages} daño(s) en historial` : '✅ Excelente historial'}
+                         </div>
+                       )}
+                     </div>
+                  </div>
+                 )
+              })}
+              {filteredPeople.length === 0 && <div className={`col-span-full text-center py-10 ${t.textSec}`}>No se encontraron personas.</div>}
+           </div>
+
+           <Modal isOpen={!!editPerson} onClose={() => setEditPerson(null)} title={(editPerson && editPerson.id) ? 'Editar Persona' : 'Registrar Persona'} isDark={isDark}>
+              {editPerson && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                     <div>
+                        <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Nombre <span className="text-red-500">*</span></label>
+                        <input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={editPerson.name || ''} onChange={e => setEditPerson({...editPerson, name: e.target.value})} />
+                     </div>
+                     <div>
+                        <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Apellido <span className="text-red-500">*</span></label>
+                        <input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={editPerson.surname || ''} onChange={e => setEditPerson({...editPerson, surname: e.target.value})} />
+                     </div>
+                  </div>
+                  <div>
+                     <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>DNI <span className="text-red-500">*</span></label>
+                     <input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={editPerson.dni || ''} onChange={e => setEditPerson({...editPerson, dni: e.target.value})} />
+                  </div>
+                  <div>
+                     <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Apodo</label>
+                     <input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={editPerson.nickname || ''} onChange={e => setEditPerson({...editPerson, nickname: e.target.value})} />
+                  </div>
+                  <div>
+                     <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Empresa / Área</label>
+                     <datalist id="people-company-list">
+                       {uniqueCompanies.map((c, i) => <option key={i} value={c} />)}
+                     </datalist>
+                     <input list="people-company-list" className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={editPerson.company || ''} onChange={e => setEditPerson({...editPerson, company: e.target.value})} />
+                  </div>
+                  <div>
+                     <label className={`block text-sm font-medium mb-1 ${t.textSec}`}>Teléfono</label>
+                     <input className={`w-full p-2 rounded border ${t.input} ${t.inputFocus}`} value={editPerson.phone || ''} onChange={e => setEditPerson({...editPerson, phone: e.target.value})} />
+                  </div>
+
+                  <div className="flex gap-2 pt-4">
+                    <Button type="button" onClick={handleSavePerson} className="flex-1" isDark={isDark}>Guardar</Button>
+                    <Button type="button" variant="secondary" onClick={() => setEditPerson(null)} isDark={isDark}>Cancelar</Button>
+                  </div>
+                </div>
+              )}
+           </Modal>
+
+           {historyFilter && (
+             <Modal isOpen={true} onClose={() => setHistoryFilter(null)} title={`Historial - ${historyFilter.value}`} isDark={isDark}>
+                {(() => {
+                  const stats = getStats(historyFilter.type, historyFilter.value);
+                  return (
+                    <div className="space-y-6">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className={`${t.subCard} p-4 rounded-lg border ${t.border} text-center`}>
+                          <div className={`text-3xl font-bold ${t.text}`}>{stats.total}</div>
+                          <div className={`text-xs uppercase font-medium ${t.textSec}`}>Movimientos</div>
+                        </div>
+                        <div className={`${stats.damages > 0 ? 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800' : t.subCard} p-4 rounded-lg border ${t.border} text-center`}>
+                          <div className={`text-3xl font-bold ${stats.damages > 0 ? 'text-red-600 dark:text-red-400' : t.text}`}>{stats.damages}</div>
+                          <div className={`text-xs uppercase font-medium ${stats.damages > 0 ? 'text-red-600 dark:text-red-400' : t.textSec}`}>Daños / Novedades</div>
+                        </div>
+                      </div>
+
+                      <div className="space-y-4 max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar">
+                        {stats.logs.length === 0 && <p className={`${t.textSec} text-center py-4`}>No hay movimientos registrados.</p>}
+                        {stats.logs.map((log, index) => (
+                          <div key={`${log.id}-${index}`} className={`border-l-4 pl-4 py-3 mb-3 bg-white dark:bg-gray-800 rounded-r-xl shadow-sm ${log.isDamage ? 'border-red-500' : 'border-blue-500'}`}>
+                            <div className={`absolute -left-[5px] top-3 w-2 h-2 rounded-full ${log.isDamage ? 'bg-red-500' : 'bg-blue-500'}`}></div>
+                            <div className="flex justify-between">
+                              <div className={`font-bold ${log.isDamage ? 'text-red-500' : t.text}`}>{log.itemName}</div>
+                              <div className={`text-xs ${t.textSec}`}>{log.date}</div>
+                            </div>
+                            <div className={`text-sm ${t.textSec} mt-1 capitalize`}>
+                              Acción: {log.action === 'loan' ? 'Préstamo' : log.action === 'return' ? 'Devolución' : log.action}
+                              {historyFilter.type === 'company' ? ` por ${log.person}` : ''}
+                            </div>
+                            <div className={`text-xs mt-1 text-blue-400 font-medium`}>Operador: {log.operator || 'Sistema'}</div>
+                            {log.notes && <div className={`text-sm p-2 rounded mt-2 italic ${isDark ? 'bg-gray-700 text-gray-300' : 'bg-gray-50 text-gray-600'}`}>"{log.notes}"</div>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+             </Modal>
+           )}
+        </div>
+      );
+    };
+
+    const App = () => {
+      const [view, setView] = useState('dashboard');
+      const [isDark, setIsDark] = useState(true);
+      const [loading, setLoading] = useState(true);
+      const [isRefreshing, setIsRefreshing] = useState(false);
+      const [initError, setInitError] = useState(null); 
+      
+      const [operator, setOperator] = useState('');
+      
+      const [inventory, setInventory] = useState([]);
+      const [people, setPeople] = useState([]);
+      const [loans, setLoans] = useState([]);
+      const [history, setHistory] = useState([]);
+      const [notifications, setNotifications] = useState([]);
+
+      const fallbackToLocal = (manual = false) => {
+         if (manual) {
+            setIsRefreshing(false);
+            addNotification('No se pudo conectar al servidor.', 'error');
+         } else {
+            setInventory(INITIAL_INVENTORY); 
+            setPeople(INITIAL_PEOPLE); 
+            setLoans(INITIAL_LOANS); 
+            setHistory(INITIAL_HISTORY);
+            setLoading(false);
+         }
+      };
+
+      const fetchAllData = (manual = false, silent = false) => {
+        if (!silent) setIsRefreshing(true);
+        if (typeof google !== 'undefined' && google.script) {
+          google.script.run
+            .withSuccessHandler(data => {
+              if (data && data.error) {
+                setInitError(data.error);
+                if(!silent) fallbackToLocal(manual);
+              } else if (data) {
+                setInventory(normalizeInventory(data.inventory));
+                setPeople(Array.isArray(data.people) ? data.people : []);
+                setLoans(normalizeLoans(data.loans));
+                setHistory(Array.isArray(data.history) ? data.history : []);
+                setOperator(data.currentUser || "Usuario Desconocido");
+                if (!silent) setIsRefreshing(false);
+                if (manual) addNotification('Datos actualizados', 'success');
+                setLoading(false);
+              } else {
+                if(!silent) fallbackToLocal(manual);
+              }
+            })
+            .withFailureHandler(err => {
+              setInitError(err.message);
+              if(!silent) fallbackToLocal(manual);
+            })
+            .getInitialData();
+        } else {
+          if(!silent) fallbackToLocal(manual);
+        }
+      };
+
+      useEffect(() => {
+        let isMounted = true;
+        fetchAllData(false);
+        return () => { isMounted = false; };
+      }, []);
+
+      useEffect(() => {
+         if (!operator) return;
+         const interval = setInterval(() => {
+            if (view === 'dashboard' && !isRefreshing && !loading) {
+               fetchAllData(false, true); 
+            }
+         }, 15000);
+         return () => clearInterval(interval);
+      }, [view, isRefreshing, operator, loading]);
+
+      const addNotification = (msg, type = 'info') => {
+        const id = Date.now();
+        setNotifications(prev => [...prev, { id, msg, type }]);
+        setTimeout(() => setNotifications(prev => prev.filter(n => n.id !== id)), 4000);
+      };
+
+      const executeWithConcurrencyControl = (successMessage, modifierFunction, stayInView = false) => {
+         setIsRefreshing(true);
+         if (typeof google === 'undefined' || !google.script) {
+             setTimeout(() => {
+                 try {
+                     const freshData = {
+                         inventory: [...inventory],
+                         loans: [...loans],
+                         history: [...history],
+                         people: [...people]
+                     };
+                     
+                     const updates = modifierFunction(freshData, operator || 'Usuario Local');
+                     if (!updates) {
+                         setIsRefreshing(false);
+                         return; 
+                     }
+                     setInventory(updates.inventory || inventory);
+                     setLoans(updates.loans || loans);
+                     setHistory(updates.history || history);
+                     setPeople(updates.people || people);
+                     setIsRefreshing(false);
+                     if (successMessage) addNotification(successMessage, 'success');
+                     if(!stayInView) setView('dashboard');
+                 } catch (e) {
+                     setIsRefreshing(false);
+                     addNotification(e.message, 'error');
+                 }
+             }, 300);
+             return;
+         }
+
+         google.script.run
+            .withSuccessHandler(latestData => {
+               try {
+                  const freshData = {
+                      inventory: normalizeInventory(latestData.inventory),
+                      loans: normalizeLoans(latestData.loans),
+                      history: Array.isArray(latestData.history) ? latestData.history : [],
+                      people: Array.isArray(latestData.people) ? latestData.people : []
+                  };
+                  
+                  const updates = modifierFunction(freshData, operator);
+                  if (!updates) {
+                      setIsRefreshing(false);
+                      return; 
+                  }
+
+                  google.script.run
+                     .withSuccessHandler(finalData => {
+                         setInventory(normalizeInventory(finalData.inventory));
+                         setLoans(normalizeLoans(finalData.loans));
+                         setHistory(Array.isArray(finalData.history) ? finalData.history : []);
+                         setPeople(Array.isArray(finalData.people) ? finalData.people : []);
+                         setIsRefreshing(false);
+                         if (successMessage) addNotification(successMessage, 'success');
+                         if(!stayInView) setView('dashboard');
+                     })
+                     .withFailureHandler(err => {
+                         setIsRefreshing(false);
+                         addNotification('Error al guardar: ' + err.message, 'error');
+                     })
+                     .syncData(updates); 
+
+               } catch (err) {
+                  setIsRefreshing(false);
+                  addNotification(err.message, 'error'); 
+               }
+            })
+            .withFailureHandler(err => {
+               setIsRefreshing(false);
+               addNotification('Error de conexión pre-guardado: ' + err.message, 'error');
+            })
+            .getInitialData();
+      };
+
+      const t = getThemeClasses(isDark);
+
+      const safeInventory = Array.isArray(inventory) ? inventory : [];
+      const handies = safeInventory.filter(i => i && i.unique && i.type === 'Handy' && i.status !== 'embalado');
+      const handyCount = handies.length;
+      const handyAvail = handies.filter(i => i.status === 'disponible').length;
+
+      const palmas = safeInventory.filter(i => i && !i.unique && (String(i.type).toLowerCase().includes('palma') || String(i.label).toLowerCase().includes('palma')));
+      const palmaCount = palmas.reduce((sum, i) => sum + (Number(i.total) || 0), 0);
+      const palmaAvail = palmas.reduce((sum, i) => sum + (Number(i.available) || 0), 0);
+
+      const manosLibres = safeInventory.filter(i => i && !i.unique && (String(i.type).toLowerCase().includes('manos libres') || String(i.label).toLowerCase().includes('headset') || String(i.type).toLowerCase().includes('headset')));
+      const mlCount = manosLibres.reduce((sum, i) => sum + (Number(i.total) || 0), 0);
+      const mlAvail = manosLibres.reduce((sum, i) => sum + (Number(i.available) || 0), 0);
+
+      if (loading) return (
+        <div style={{display: 'flex', flexDirection: 'column', height: '100vh', justifyContent: 'center', alignItems: 'center', backgroundColor: '#111827', color: '#f3f4f6'}}>
+           <div style={{fontSize: '1.25rem', fontWeight: 'bold'}}>Cargando base de datos...</div>
+           <div style={{fontSize: '0.875rem', marginTop: '8px', color: '#9ca3af'}}>Por favor espere.</div>
+        </div>
+      );
+
+      return (
+        <ErrorBoundary>
+          <div className={`min-h-screen font-sans pb-10 transition-colors ${t.bg} ${t.text}`}>
+            
+            <div className={`${isDark ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm border-b sticky top-0 z-20 flex justify-between px-4 py-3 items-center`}>
+               <div className="flex flex-col cursor-pointer" onClick={() => setView('dashboard')}>
+                  <div className="font-bold text-xl flex items-center gap-2">
+                     <Icon name="Radio" size={20} className="text-blue-500"/> 
+                     <span className="hidden sm:inline">SAFIDAPP - RadioTrack</span>
+                     <span className="sm:hidden">SAFIDAPP</span>
+                  </div>
+                  <span className={`text-[10px] font-normal ml-7 mt-0.5 ${isDark ? 'text-gray-400' : 'text-gray-500'}`}>Act. 16/03/2026 19:55</span>
+               </div>
+               
+               <div className="flex gap-2 sm:gap-4 items-center text-sm sm:text-base overflow-x-auto custom-scrollbar pb-1 sm:pb-0">
+                 <button type="button" onClick={() => setView('dashboard')} className={`whitespace-nowrap hover:text-blue-500 font-medium ${view === 'dashboard' ? 'text-blue-500' : t.textSec}`}>Inicio</button>
+                 <button type="button" onClick={() => setView('inventory')} className={`whitespace-nowrap hover:text-blue-500 font-medium ${view === 'inventory' ? 'text-blue-500' : t.textSec}`}>Inventario</button>
+                 <button type="button" onClick={() => setView('people')} className={`whitespace-nowrap hover:text-blue-500 font-medium ${view === 'people' ? 'text-blue-500' : t.textSec}`}>Personas</button>
+                 <button type="button" onClick={() => setView('areas')} className={`whitespace-nowrap hover:text-blue-500 font-medium ${view === 'areas' ? 'text-blue-500' : t.textSec}`}>Áreas</button>
+                 
+                 <div className="border-l border-gray-400 h-6 mx-1 opacity-50 hidden sm:block"></div>
+                 
+                 <div className="hidden md:flex items-center gap-2 px-3 py-1 bg-gray-700 rounded-full text-xs font-medium text-blue-300 whitespace-nowrap">
+                    <Icon name="User" size={14}/> {operator}
+                 </div>
+
+                 <button type="button" onClick={() => fetchAllData(true)} disabled={isRefreshing} className={`p-2 rounded-full transition-colors disabled:opacity-50 flex-shrink-0 ${isDark ? 'bg-gray-700 text-blue-400 hover:bg-gray-600' : 'bg-gray-100 text-blue-600 hover:bg-gray-200'}`} title="Actualizar datos">
+                    <Icon name="RefreshCw" size={18} className={isRefreshing ? "animate-spin" : ""} />
+                 </button>
+
+                 <button type="button" onClick={()=>setIsDark(!isDark)} className={`p-2 rounded-full transition-colors flex-shrink-0 ${isDark ? 'bg-gray-700 text-yellow-400 hover:bg-gray-600' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}>
+                    {isDark ? <Icon name="Sun" size={18}/> : <Icon name="Moon" size={18}/>}
+                 </button>
+               </div>
+            </div>
+
+            <div className={`border-b sticky top-[60px] z-10 flex flex-wrap items-center justify-between px-4 py-2 gap-3 text-xs sm:text-sm font-medium ${isDark ? 'bg-gray-900 border-gray-800' : 'bg-blue-50/50 border-blue-100'}`}>
+               <div className="flex gap-4 sm:gap-6 overflow-x-auto custom-scrollbar flex-1 items-center">
+                  <div className="flex items-center gap-1.5"><Icon name="Radio" size={14} className="text-blue-500"/><span className={t.textSec}>Handies:</span><span className={t.text}>{handyAvail}/{handyCount}</span></div>
+                  <div className="flex items-center gap-1.5"><Icon name="Mic" size={14} className="text-green-500"/><span className={t.textSec}>Palmas:</span><span className={t.text}>{palmaAvail}/{palmaCount}</span></div>
+                  <div className="flex items-center gap-1.5"><Icon name="Headphones" size={14} className="text-purple-500"/><span className={t.textSec}>Manos L.:</span><span className={t.text}>{mlAvail}/{mlCount}</span></div>
+               </div>
+               <div className="flex gap-2 w-full sm:w-auto justify-end">
+                  <button type="button" onClick={() => setView('checkout')} className="flex items-center justify-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-sm flex-1 sm:flex-none">
+                     <Icon name="ArrowRight" size={14}/> Entrega
+                  </button>
+                  <button type="button" onClick={() => setView('checkin')} className="flex items-center justify-center gap-1 px-3 py-1.5 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors shadow-sm flex-1 sm:flex-none">
+                     <Icon name="ArrowLeft" size={14}/> Devolución
+                  </button>
+               </div>
+            </div>
+            
+            {initError && (
+               <div className="max-w-6xl mx-auto bg-red-100 border-l-4 border-red-500 text-red-700 p-4 mt-4 rounded shadow-sm" role="alert">
+                 <p className="font-bold">Modo de Prueba / Fallo de Conexión</p>
+                 <p>{initError}. Asegúrate de haber actualizado el archivo Code.gs.</p>
+               </div>
+            )}
+
+            <div className="max-w-6xl mx-auto p-4 mt-4 relative">
+               {isRefreshing && view !== 'dashboard' && (
+                  <div className="absolute inset-0 bg-gray-900/50 backdrop-blur-sm z-40 flex items-center justify-center rounded-xl">
+                     <div className="bg-gray-800 text-white px-6 py-3 rounded-full flex items-center gap-3 font-bold shadow-lg">
+                        <Icon name="RefreshCw" size={20} className="animate-spin text-blue-500" /> Sincronizando con servidor...
+                     </div>
+                  </div>
+               )}
+
+               {view === 'dashboard' && <Dashboard inventory={inventory} loans={loans} setView={setView} isDark={isDark} />}
+               {view === 'areas' && <ErrorBoundary><AreasView inventory={inventory} people={people} loans={loans} setView={setView} isDark={isDark} /></ErrorBoundary>}
+               {view === 'checkout' && <ErrorBoundary><Checkout inventory={inventory} setInventory={setInventory} people={people} setPeople={setPeople} loans={loans} setLoans={setLoans} addNotification={addNotification} executeWithConcurrencyControl={executeWithConcurrencyControl} setView={setView} isDark={isDark} /></ErrorBoundary>}
+               {view === 'checkin' && <ErrorBoundary><Checkin inventory={inventory} setInventory={setInventory} people={people} loans={loans} setLoans={setLoans} addNotification={addNotification} executeWithConcurrencyControl={executeWithConcurrencyControl} setView={setView} isDark={isDark} /></ErrorBoundary>}
+               {view === 'inventory' && <ErrorBoundary><InventoryView inventory={inventory} setInventory={setInventory} history={history} addNotification={addNotification} executeWithConcurrencyControl={executeWithConcurrencyControl} setView={setView} isDark={isDark} /></ErrorBoundary>}
+               {view === 'people' && <ErrorBoundary><PeopleView people={people} setPeople={setPeople} history={history} addNotification={addNotification} setView={setView} isDark={isDark} executeWithConcurrencyControl={executeWithConcurrencyControl}/></ErrorBoundary>}
+            </div>
+
+            <div className="fixed top-32 left-1/2 transform -translate-x-1/2 space-y-2 z-[150] flex flex-col items-center pointer-events-none">
+              {notifications.map(n => (
+                 <div key={n.id} className={`px-6 py-4 rounded-full text-white shadow-2xl font-bold flex items-center gap-3 transition-all transform animate-bounceIn ${n.type==='error'?'bg-red-500':'bg-gray-800'}`}>
+                   {n.type === 'error' ? <Icon name="AlertTriangle" size={20}/> : <Icon name="CheckCircle" size={20}/>}
+                   {n.msg}
+                 </div>
+              ))}
+            </div>
+          </div>
+        </ErrorBoundary>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
